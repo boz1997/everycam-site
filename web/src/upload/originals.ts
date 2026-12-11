@@ -47,7 +47,7 @@ export type OriginalVerdict = 'ok' | 'unsupported' | 'video';
 
 /** Paketin video kotası doldu ya da pakette video yok: kural medya dokümanını reddetti. */
 export class VideoQuotaError extends Error {}
-/** Video paketin süre tavanını aşıyor (120 sn; Pro Unlimited süresiz). */
+/** Video paketin süre tavanını aşıyor (fotoğrafçı etkinliğinde tavan yok). */
 export class VideoTooLongError extends Error {}
 
 /** Bu dosya orijinal olarak yüklenebilir mi? */

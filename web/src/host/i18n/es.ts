@@ -180,7 +180,7 @@ const es: Dict = {
   'plan.none': 'Aún sin paquete',
   'plan.wallIncluded': 'Incluye el muro en vivo',
   'plan.awaitingBody': 'Elige un paquete para activar el QR y las subidas.',
-  'plan.videosFromApp': 'Vídeos de hasta 2 minutos · sin límite de duración en Pro Unlimited.',
+  'plan.videosFromApp': 'Vídeos sin límite de duración.',
 
   // ---------------------------------------------------------------- create
   'new.kicker': 'Nuevo evento',
@@ -508,6 +508,7 @@ const es: Dict = {
   'downloads.zipCta': 'Descargar ZIP', // app: download.zip
   'downloads.zipWorking': 'Comprimiendo…', // app: download.zipWorking
   'downloads.zipReady': 'Descargar ZIP ({n} elementos)',
+  'downloads.bigBody': 'Este álbum es demasiado grande para un solo ZIP, así que se descarga por partes.',
   'downloads.displayTitle': 'Para compartir: 2048 px',
   'downloads.displayBody': 'Todo el álbum, a un tamaño pensado para pantallas y redes sociales.',
   'downloads.originalTitle': 'Originales: máxima resolución',

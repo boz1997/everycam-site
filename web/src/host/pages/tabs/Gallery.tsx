@@ -3,6 +3,7 @@ import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import type { HostEvent, MediaItem, Report } from '../../lib/types';
 import { backend } from '../../../backend/active';
 import { deleteMedia, listMediaPage, listReports, setHidden } from '../../lib/data';
+import { clock } from '../../lib/dates';
 import { logError } from '../../lib/errorLog';
 import { fmtDate, fmtNumber, t } from '../../i18n';
 import { Button, IconEye, IconTrash, Notice, Spinner, trapTab, useConfirm, useToast } from '../../components/ui';
@@ -187,7 +188,7 @@ export function Gallery({ event }: { event: HostEvent }) {
                   {m.hidden && <span className="tag gold">{t('gallery.hidden')}</span>}
                   {reported.has(m.id) && <span className="tag danger">{t('gallery.reported')}</span>}
                 </span>
-                {m.kind === 'video' && <span className="play">▶ {m.durationSec ? `${Math.round(m.durationSec)}s` : ''}</span>}
+                {m.kind === 'video' && <span className="play">▶ {m.durationSec ? clock(m.durationSec) : ''}</span>}
                 <span className="acts">
                   <button type="button" title={m.hidden ? t('gallery.show') : t('gallery.hide')} aria-label={m.hidden ? t('gallery.show') : t('gallery.hide')} onClick={() => void toggleHidden(m)}>
                     <IconEye off={!m.hidden} />

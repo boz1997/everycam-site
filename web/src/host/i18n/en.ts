@@ -184,7 +184,7 @@ export const en = {
   'plan.none': 'No package yet',
   'plan.wallIncluded': 'Includes the live wall',
   'plan.awaitingBody': 'Choose a package to open the QR and uploads.',
-  'plan.videosFromApp': 'Videos up to 2 minutes each · any length on Pro Unlimited.',
+  'plan.videosFromApp': 'Videos of any length.',
 
   // ---------------------------------------------------------------- create
   'new.kicker': 'New event',
@@ -512,6 +512,7 @@ export const en = {
   'downloads.zipCta': 'Download ZIP', // app: download.zip
   'downloads.zipWorking': 'Zipping…', // app: download.zipWorking
   'downloads.zipReady': 'Download ZIP ({n} items)',
+  'downloads.bigBody': 'This album is too big for one ZIP, so it downloads in parts.',
   'downloads.displayTitle': 'For sharing — 2048 px',
   'downloads.displayBody': 'The whole album, sized for screens and social.',
   'downloads.originalTitle': 'Originals — full resolution',

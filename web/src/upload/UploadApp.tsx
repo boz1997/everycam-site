@@ -390,7 +390,7 @@ export function UploadApp() {
         })
         .catch((e) => {
           if (e instanceof VideoQuotaError) return patch(next.id, { status: 'skipped', note: t('upVideoLimit') });
-          if (e instanceof VideoTooLongError) return patch(next.id, { status: 'skipped', note: t('upSkipVideoLong').replace('{sec}', String(maxSec ?? 0)) });
+          if (e instanceof VideoTooLongError) return patch(next.id, { status: 'skipped', note: t('upSkipVideoLong').replace('{min}', String((maxSec ?? 0) / 60)) });
           if (e instanceof PackageFullError) return patch(next.id, { status: 'failed', note: t('upNoteFull') });
           // Ağ koptu ya da geçici hata: kendiliğinden yeniden dene (gece süren yüklemede başında kimse yok).
           const offline = isOffline(e);

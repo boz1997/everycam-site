@@ -179,7 +179,7 @@ const tr: Dict = {
   'plan.none': 'Henüz paket yok',
   'plan.wallIncluded': 'Canlı duvar dahil',
   'plan.awaitingBody': 'QR’ı ve yüklemeyi açmak için bir paket seç.',
-  'plan.videosFromApp': 'Her video en fazla 2 dakika · Pro Unlimited’da süre sınırı yok.',
+  'plan.videosFromApp': 'Videolarda süre sınırı yok.',
 
   // ---------------------------------------------------------------- create
   'new.kicker': 'Yeni etkinlik',
@@ -507,6 +507,7 @@ const tr: Dict = {
   'downloads.zipCta': 'ZIP indir', // app: download.zip
   'downloads.zipWorking': 'Hazırlanıyor…', // app: download.zipWorking
   'downloads.zipReady': 'ZIP indir ({n} öğe)',
+  'downloads.bigBody': 'Bu albüm tek ZIP’e sığmayacak kadar büyük, parçalar hâlinde iner.',
   'downloads.displayTitle': 'Paylaşım için — 2048 px',
   'downloads.displayBody': 'Tüm albüm, ekranlar ve sosyal medya için boyutlandırılmış.',
   'downloads.originalTitle': 'Orijinaller — tam çözünürlük',

@@ -324,15 +324,18 @@ export async function toggleLike(eventId: string, mediaId: string, uid: string, 
 export const deleteMedia = (eventId: string, mediaId: string): Promise<void> =>
   deleteDoc(doc(db, 'events', eventId, 'media', mediaId));
 
-/** Seçilen kareler tek ZIP'te (sunucuda; en fazla 500 kare). `part` her parçayı kendi dosyasına yazdırır. */
-export async function zipOf(eventId: string, mediaIds: string[], part: number): Promise<string> {
+/**
+ * Seçilen kareler tek ZIP'te (sunucuda; en fazla 500 kare). `part` her parçayı kendi dosyasına
+ * yazdırır. Büyük videolar sığmazsa arşive listenin ilk `taken` karesi girer.
+ */
+export async function zipOf(eventId: string, mediaIds: string[], part: number): Promise<{ url: string; taken: number }> {
   const { getFunctions, httpsCallable } = await import('firebase/functions');
-  const call = httpsCallable<{ eventId: string; mediaIds: string[]; part: number }, { url: string }>(
-    getFunctions(db.app, 'europe-west3'),
-    'createMyPhotosZip',
-    { timeout: 540_000 },
-  );
-  return backend.mediaUrl((await call({ eventId, mediaIds, part })).data.url);
+  const call = httpsCallable<
+    { eventId: string; mediaIds: string[]; part: number; split: true },
+    { url: string; taken?: number }
+  >(getFunctions(db.app, 'europe-west3'), 'createMyPhotosZip', { timeout: 540_000 });
+  const { url, taken } = (await call({ eventId, mediaIds, part, split: true })).data;
+  return { url: backend.mediaUrl(url), taken: taken || mediaIds.length };
 }
 
 /** Katılım EŞİĞİ AŞTIYSA kaydet — başarılı da olsa. Yavaşlık sessiz kalmamalı. */

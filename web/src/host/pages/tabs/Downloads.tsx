@@ -11,7 +11,8 @@ import { canSaveToFolder } from '../../../components/folderJob';
 import { folderText } from '../../../components/folderText';
 
 // Downloads (plan §3.2 / §3.3). Consumer events: the whole album as one ZIP
-// (createEventZip — refused for refunded events). Photographer events, 2048 px and
+// (createEventZip — refused for refunded events), or in parts when it is too big
+// for one. Photographer events, 2048 px and
 // originals: file by file into a folder on Chrome/Edge (FolderDownload, shared with
 // the couple's album page), ZIP parts everywhere else (createAlbumArchive, links
 // valid 7 days).
@@ -25,7 +26,8 @@ interface Part { part: number; parts: number; url: string; count: number }
 interface ArchiveState { running: boolean; parts: Part[]; total: number; error: string }
 const EMPTY: ArchiveState = { running: false, parts: [], total: 0, error: '' };
 
-function Archive({ event }: { event: HostEvent }) {
+/** `big`: an album that did not fit in one ZIP; it has no separate originals. */
+function Archive({ event, big = false }: { event: HostEvent; big?: boolean }) {
   const toFolder = canSaveToFolder();
   const texts = folderText(getLang());
   const [state, setState] = useState<Record<Kind, ArchiveState>>({ display: EMPTY, original: EMPTY });
@@ -87,8 +89,8 @@ function Archive({ event }: { event: HostEvent }) {
   };
   return (
     <>
-      {block('display', t('downloads.displayTitle'), t('downloads.displayBody'))}
-      {block('original', t('downloads.originalTitle'), t('downloads.originalBody'))}
+      {big ? block('display', t('downloads.zipTitle'), t('downloads.bigBody')) : block('display', t('downloads.displayTitle'), t('downloads.displayBody'))}
+      {!big && block('original', t('downloads.originalTitle'), t('downloads.originalBody'))}
       <p className="footnote">
         {t('downloads.validity')}
         {!toFolder && <> {texts.useChrome}</>}
@@ -101,6 +103,7 @@ function Zip({ event }: { event: HostEvent }) {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<{ url: string; count: number } | null>(null);
   const [err, setErr] = useState('');
+  const [big, setBig] = useState(false);
   const run = async () => {
     setBusy(true);
     setErr('');
@@ -109,12 +112,14 @@ function Zip({ event }: { event: HostEvent }) {
       setRes({ url: r.data.url, count: r.data.count });
     } catch (e) {
       const { message } = callableError(e);
+      if (/album-too-big/.test(message)) return setBig(true);
       void logError('host_zip', e, { eventId: event.id });
       setErr(/refunded/.test(message) ? t('downloads.refunded') : /Nothing to export/i.test(message) ? t('downloads.nothing') : t('downloads.failed'));
     } finally {
       setBusy(false);
     }
   };
+  if (big) return <Archive event={event} big />;
   return (
     <section className="panel" aria-labelledby="zip-h">
       <h2 id="zip-h" className="h3">{t('downloads.zipTitle')}</h2>

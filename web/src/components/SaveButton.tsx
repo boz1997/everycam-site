@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaDoc } from '../types';
-import { asFile, download, fetchBlob, saveWay, share } from '../save';
+import { asFile, clickLink, download, fetchBlob, saveWay, share, TooBigError } from '../save';
 import { IconDownload } from './Brand';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 
 /** Açık kareyi kaydeder. Üstteki `key` her karede yenilenir. */
 export function SaveButton({ item, shown, eventName, t }: Props) {
-  const [state, setState] = useState<'idle' | 'working' | 'ready' | 'saved' | 'failed' | 'hold'>('idle');
+  const [state, setState] = useState<'idle' | 'working' | 'ready' | 'saved' | 'failed' | 'hold' | 'files'>('idle');
   const [percent, setPercent] = useState(0);
   const blob = useRef<Blob | null>(null);
   const stop = useRef<AbortController | null>(null);
@@ -52,11 +52,15 @@ export function SaveButton({ item, shown, eventName, t }: Props) {
       const end = await share([file]);
       setState(end === 'tap' ? 'ready' : 'idle');
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setState('failed');
+      if (e instanceof TooBigError) {
+        clickLink(item.uri);
+        setState(saveWay === 'share' ? 'files' : 'idle');
+      } else if ((e as Error).name !== 'AbortError') setState('failed');
     }
   };
 
   if (state === 'hold') return <span className="viewer-hint">{t('holdToSave')}</span>;
+  if (state === 'files') return <span className="viewer-hint">{t('bigToFiles')}</span>;
   return (
     <button className={`icon-btn${state === 'ready' ? ' on' : ''}`} onClick={() => void save()} disabled={state === 'working'}>
       <IconDownload />

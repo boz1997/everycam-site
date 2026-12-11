@@ -85,7 +85,7 @@ export function Uploader({ event, uid, name, has, t }: Props) {
     if (!n) return null;
     const text =
       reason === 'too-long'
-        ? `${t('videoTooLong').replace('{sec}', String(videoMaxSeconds(event.planId) ?? 0))}${n > 1 ? ` (${n})` : ''}`
+        ? `${t('videoTooLong').replace('{min}', String((videoMaxSeconds(event.planId) ?? 0) / 60))}${n > 1 ? ` (${n})` : ''}`
         : t(reason === 'network' ? 'netFailed' : 'fileUnreadable').replace('{n}', String(n));
     return (
       <div className="dock-failed" role="alert">

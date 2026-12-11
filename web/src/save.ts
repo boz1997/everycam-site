@@ -25,13 +25,27 @@ const canShareFiles = (): boolean => {
 /** share: paylaşım sayfası · download: indirme · hold: yalnız fotoğrafa basılı tutarak. */
 export const saveWay: 'share' | 'download' | 'hold' = isIOS ? (canShareFiles() ? 'share' : 'hold') : isAndroid && inApp ? 'hold' : 'download';
 
+/** Sayfa dosyayı belleğe alıyor: bundan büyüğü telefonda sekmeyi öldürür. */
+export const MEMORY_BYTES = 120 * 1024 * 1024;
+
+/**
+ * Dosya belleğe sığmaz. Adresi `clickLink`e verilir, tarayıcının kendi indiricisi alır
+ * (sunucu videoya indirme başlığı koyuyor: functions/src/counters.ts).
+ */
+export class TooBigError extends Error {}
+
 /** Dosyayı indirir. XHR: `fetch` ilerlemeyi ancak bütün videoyu belleğe alarak söyler. */
 export function fetchBlob(url: string, onProgress?: (p: number) => void, stop?: AbortSignal): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('GET', url);
     x.responseType = 'blob';
-    if (onProgress) x.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      if (e.total <= MEMORY_BYTES) return onProgress?.(e.loaded / e.total);
+      reject(new TooBigError());
+      x.abort();
+    };
     x.onload = () => (x.status === 200 ? resolve(x.response as Blob) : reject(new Error(`http-${x.status}`)));
     x.onerror = () => reject(new Error('network'));
     x.onabort = () => reject(new DOMException('', 'AbortError'));

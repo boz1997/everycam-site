@@ -1,16 +1,16 @@
 // MEDYA KURALLARI — uygulamadaki src/plans.ts > videoMaxSeconds / keepsOriginals ile
-// AYNI (Berk 16 Eki 2026). Boyut tavanı yok: storage.rules da boyuta bakmaz.
+// AYNI (Berk 11 Ara 2026). Boyut tavanı yok: storage.rules da boyuta bakmaz.
 //
-// • Video: her pakette tek video en fazla 120 sn; yalnız Pro Unlimited süresiz.
-//   Sınır istemcide uygulanır (sunucu süre ölçmez), tıpkı eski 90 sn gibi.
+// • Video: normal etkinlikte tek video en fazla 5 dakika; fotoğrafçı etkinliğinde süre sınırı yok.
+//   Sınır istemcide uygulanır (sunucu süre ölçmez).
 // • Asıllar: Unlimited ve Pro Unlimited'da misafir/web istemcisi 2048px kopyanın
 //   yanına dosyanın kendisini `orig/` altına yazar (metadata appOriginal=1); sunucu
 //   türetmez. Fotoğrafçı masaüstü yüklemesi her pro pakette zaten asıl yükler.
-export const VIDEO_CLIP_SECONDS = 120;
+export const VIDEO_CLIP_SECONDS = 300;
 
 /** Tek videonun süre tavanı (sn); null = süresiz. */
 export function videoMaxSeconds(planId: string): number | null {
-  return planId === 'proUnlimited' ? null : VIDEO_CLIP_SECONDS;
+  return planId.startsWith('pro') ? null : VIDEO_CLIP_SECONDS;
 }
 
 /** Telefondan/web'den yüklenen fotoğrafın aslı da saklanır mı? */

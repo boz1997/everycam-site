@@ -180,7 +180,7 @@ const fr: Dict = {
   'plan.none': 'Pas encore de formule',
   'plan.wallIncluded': 'Mur en direct inclus',
   'plan.awaitingBody': 'Choisissez une formule pour ouvrir le QR et les envois.',
-  'plan.videosFromApp': 'Vidéos jusqu’à 2 minutes chacune · sans limite de durée avec Pro Unlimited.',
+  'plan.videosFromApp': 'Vidéos sans limite de durée.',
 
   // ---------------------------------------------------------------- create
   'new.kicker': 'Nouvel événement',
@@ -508,6 +508,7 @@ const fr: Dict = {
   'downloads.zipCta': 'Télécharger le ZIP', // app: download.zip
   'downloads.zipWorking': 'Compression…', // app: download.zipWorking
   'downloads.zipReady': 'Télécharger le ZIP ({n} éléments)',
+  'downloads.bigBody': 'Cet album est trop volumineux pour un seul ZIP : il se télécharge en plusieurs parties.',
   'downloads.displayTitle': 'Pour partager — 2048 px',
   'downloads.displayBody': 'Tout l’album, aux dimensions des écrans et des réseaux.',
   'downloads.originalTitle': 'Originaux — pleine résolution',

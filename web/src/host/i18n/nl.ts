@@ -180,7 +180,7 @@ const nl: Dict = {
   'plan.none': 'Nog geen pakket',
   'plan.wallIncluded': 'Inclusief livemuur',
   'plan.awaitingBody': 'Kies een pakket om de QR en het uploaden te activeren.',
-  'plan.videosFromApp': 'Video’s van maximaal 2 minuten · elke lengte bij Pro Unlimited.',
+  'plan.videosFromApp': 'Video’s van elke lengte.',
 
   // ---------------------------------------------------------------- create
   'new.kicker': 'Nieuw evenement',
@@ -508,6 +508,7 @@ const nl: Dict = {
   'downloads.zipCta': 'ZIP downloaden', // app: download.zip
   'downloads.zipWorking': 'Inpakken…', // app: download.zipWorking
   'downloads.zipReady': 'ZIP downloaden ({n} items)',
+  'downloads.bigBody': 'Dit album is te groot voor één ZIP en wordt in delen gedownload.',
   'downloads.displayTitle': 'Om te delen – 2048 px',
   'downloads.displayBody': 'Het hele album, op maat voor schermen en social media.',
   'downloads.originalTitle': 'Originelen – volle resolutie',

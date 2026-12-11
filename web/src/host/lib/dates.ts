@@ -13,6 +13,8 @@ export const FIRST_DAY_OF_WEEK: Record<Lang, number> = { en: 0, tr: 1, es: 1, de
 export const day = (y: number, m: number, d: number): Date => new Date(y, m, d, 12);
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Seconds as minutes and seconds: 270 → "4:30". */
+export const clock = (sec: number): string => `${Math.floor(Math.round(sec) / 60)}:${pad(Math.round(sec) % 60)}`;
 export const isoDay = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** 'YYYY-MM-DD' → that day, or null for '' / anything not a real date. */

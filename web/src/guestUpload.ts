@@ -64,7 +64,7 @@ export async function uploadOne(event: EventDoc, uid: string, ownerName: string,
     let path: string;
     if (isVideo) {
       const meta = await videoMeta(file);
-      // SÜRE tavanı pakete göre (120 sn; Pro Unlimited süresiz). Ölçülemeyen süre 0 gelir ve geçer.
+      // SÜRE tavanı pakete göre (fotoğrafçı etkinliğinde yok). Ölçülemeyen süre 0 gelir ve geçer.
       const max = videoMaxSeconds(event.planId);
       if (max !== null && meta.durationSec > max) throw new UploadError('too-long');
       Object.assign(payload, meta);
