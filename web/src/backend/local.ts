@@ -77,5 +77,6 @@ export const backend: Backend = {
   // archive.ts, derive.ts); the bytes live in the Storage emulator.
   mediaUrl: (url) => (url.startsWith(PROD_STORAGE) ? `http://${HOST}:${PORTS.storage}/${url.slice(PROD_STORAGE.length)}` : url),
   callableUrl: (name) => `http://${HOST}:${PORTS.functions}/demo-sharecam/europe-west3/${name}`,
+  firestoreRest: `http://${HOST}:${PORTS.firestore}/v1/projects/demo-sharecam/databases/(default)/documents`,
   badge: 'Local · demo-sharecam emulators',
 };

@@ -27,5 +27,6 @@ export const backend: Backend = {
   albumLink: (code) => (code ? `${SITE}/album?code=${encodeURIComponent(code)}` : `${SITE}/album`),
   mediaUrl: (url) => url,
   callableUrl: (name) => `https://europe-west3-sharecam-1997boz.cloudfunctions.net/${name}`,
+  firestoreRest: 'https://firestore.googleapis.com/v1/projects/sharecam-1997boz/databases/(default)/documents',
   badge: null,
 };

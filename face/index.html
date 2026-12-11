@@ -6,10 +6,17 @@
   <meta name="robots" content="noindex" />
   <title>Find your photos — Sharecam</title>
   <link rel="icon" href="../sharemark.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore-lite.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.17.0/firebase-functions.js" />
+  <link rel="modulepreload" href="./i18n.js" />
   <style>
+    /* web/src/fonts ile aynı dosyalar. */
+    @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+0178,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212}
+    @font-face{font-family:Inter;src:url(fonts/inter-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-0177,U+0179-017F,U+0218-021B,U+1E9E}
+    @font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:600 700;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+0178,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2190-2193,U+2212}
+    @font-face{font-family:Fraunces;src:url(fonts/fraunces-ext.woff2) format("woff2");font-weight:600 700;font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-0177,U+0179-017F,U+0218-021B,U+1E9E}
     :root {
       --green:#1F3D2E; --cream:#F3EEE2; --gold:#C79A2E; --sage:#6E7F5F; --coal:#2B2B2B;
       --line:#DCD5C4; --surface:#FFFDF7;
@@ -76,13 +83,12 @@
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js';
-import { initializeFirestore, collection, query, where, limit, getDocs }
-  from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js';
+import { browserLocalPersistence, indexedDBLocalPersistence, initializeAuth, signInAnonymously }
+  from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js';
+import { collection, doc, getDoc, getDocs, getFirestore, limit, query, setDoc, where }
+  from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore-lite.js';
 import { getFunctions, httpsCallable }
   from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-functions.js';
-import { doc, setDoc, serverTimestamp }
-  from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js';
 import { LANG, tr } from './i18n.js';
 
 // Yüz eşleştirme misafir yüzeyi.
@@ -101,10 +107,11 @@ const app = initializeApp({
   messagingSenderId: '299822660999',
   appId: '1:299822660999:ios:7bedf621b740f80d846722',
 });
-const auth = getAuth(app);
-// Safari küçük cevabı 30 sn tamponda tutuyor; uzun yoklamada takılmıyor (bkz. web/src/firebase.ts).
-const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
-const db = initializeFirestore(app, isSafari ? { experimentalForceLongPolling: true } : {});
+// Oturum albüm sayfasıyla ORTAK (web/src/firebase.ts): aynı misafir, aynı uid.
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+// LITE: dinleyici yok, sıradan istek. Sunucuya ulaşamazsa hata verir; tam SDK o durumda
+// "boş" diyordu ve geçerli kod için "etkinlik bulunamadı" yazıyordu.
+const db = getFirestore(app);
 // BÖLGE functions/src/index.ts ile AYNI olmak ZORUNDA; ayrışırsa callable'lar
 // 404 döner ve hata "özellik yok" gibi görünür.
 const fns = getFunctions(app, 'europe-west3');
@@ -132,6 +139,8 @@ const el = document.getElementById('app');
 const h = (s) => { el.innerHTML = s; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 let EVENT = null, EVENT_NAME = '';
+// Albüm sayfası (web/src/App.tsx) sonucu buradan okur.
+const FOUND_KEY = 'sharecam.found';
 
 const codeFromUrl = () =>
   (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -142,17 +151,26 @@ async function resolveCode(code) {
   return snap.empty ? null : { id: snap.docs[0].id, name: snap.docs[0].data().name || '' };
 }
 
+const wait = (text) => h(`<p><span class="spin"></span> ${esc(text)}</p>`);
+
+/** Beklenmeyen hata: ne yapılacağı yazılır, teşhis kodu küçük durur. */
+function fail(e, again) {
+  h(`<h1>${esc(tr('oops'))}</h1>
+     <p>${esc(tr('failBody'))}</p>
+     <p class="muted">${esc(e?.code || e?.message || e)}</p>
+     <button class="ghost" id="again">${esc(tr('retry'))}</button>`);
+  document.getElementById('again').onclick = again;
+}
+
 function askCode(msg) {
   h(`<h1>${esc(tr('codeTitle'))}</h1>
      <p>${esc(tr('codeHint'))}</p>
      ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
      <input type="text" id="code" maxlength="8" placeholder="ABC123" autocapitalize="characters" />
      <button class="primary" id="go">${esc(tr('codeGo'))}</button>`);
-  const go = async () => {
+  const go = () => {
     const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.length < 4) return;
-    h(`<p><span class="spin"></span> ${esc(tr('lookingUp'))}</p>`);
-    start(c);
+    if (c.length >= 4) start(c);
   };
   document.getElementById('go').onclick = go;
   document.getElementById('code').onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -197,8 +215,7 @@ function consent() {
       await call('faceConsentGrant')({ eventId: EVENT, declaredOutsideBlockedStates: true });
       selfie();
     } catch (e) {
-      h(`<h1>${esc(tr('oops'))}</h1><p class="err">${esc(e.message || e.code)}</p>
-         <button class="ghost" onclick="location.reload()">${esc(tr('retry'))}</button>`);
+      fail(e, consent);
     }
   };
 }
@@ -217,14 +234,20 @@ function selfie(note) {
   const file = document.getElementById('file');
   document.getElementById('shoot').onclick = () => { file.setAttribute('capture', 'user'); file.click(); };
   document.getElementById('pick').onclick = () => { file.removeAttribute('capture'); file.click(); };
-  document.getElementById('wd').onclick = async (e) => {
-    e.preventDefault();
-    h(`<p><span class="spin"></span> ${esc(tr('withdrawing'))}</p>`);
-    try { await call('faceConsentWithdraw')({ eventId: EVENT }); } catch {}
-    h(`<h1>${esc(tr('withdrewTitle'))}</h1><p>${esc(tr('withdrewBody'))}</p>
-       <button class="ghost" onclick="location.reload()">${esc(tr('startOver'))}</button>`);
-  };
+  document.getElementById('wd').onclick = (e) => { e.preventDefault(); withdraw(); };
   file.onchange = async () => { if (file.files?.[0]) search(file.files[0]); };
+}
+
+async function withdraw() {
+  wait(tr('withdrawing'));
+  try { sessionStorage.removeItem(FOUND_KEY); } catch { /* depo kapalı */ }
+  try {
+    await call('faceConsentWithdraw')({ eventId: EVENT });
+  } catch (e) {
+    return fail(e, withdraw);
+  }
+  h(`<h1>${esc(tr('withdrewTitle'))}</h1><p>${esc(tr('withdrewBody'))}</p>
+     <button class="ghost" onclick="location.reload()">${esc(tr('startOver'))}</button>`);
 }
 
 /**
@@ -246,137 +269,108 @@ async function shrink(fileObj) {
 
 async function search(fileObj) {
   h(`<h1>${esc(tr('searching'))}</h1><p><span class="spin"></span> ${esc(tr('searchingSub'))}</p>`);
+  let photo;
   try {
-    const b64 = await shrink(fileObj);
-    const { data } = await call('faceSearch')({ eventId: EVENT, selfie: b64 });
+    photo = await shrink(fileObj);
+  } catch {
+    return selfie(tr('badPhoto'));
+  }
+  try {
+    const { data } = await call('faceSearch')({ eventId: EVENT, selfie: photo });
     if (data.noFaceInSelfie) return selfie(tr('noFace'));
-    const m = data.matches || [];
-    if (!m.length) {
-      return h(`<h1>${esc(tr('noneTitle'))}</h1>
-        <p>${esc(EVENT_NAME ? tr('noneBody', { event: EVENT_NAME }) : tr('noneBodyNoName'))}</p>
-        <button class="ghost" onclick="location.reload()">${esc(tr('tryAnother'))}</button>`);
-    }
-    // IZGARADA ASIL ÇEKİLMEZ: thumbUri (~40 KB) çizilir, asıl yalnız tıklanınca
-    // açılır. Egress dersi (sharecam-firebase-maliyet) burada da geçerli.
-    const canShare = typeof navigator.canShare === 'function'
-      && navigator.canShare({ files: [new File([new Blob()], 'a.jpg', { type: 'image/jpeg' })] });
-    // BÜYÜK SONUÇ (fotoğrafçı albümü, 22 Eyl 2026): selfie araması artık yüzlerce kare
-    // döndürebiliyor. Paylaşım sayfasına hepsini birden vermek telefonda yüzlerce MB
-    // bellek demek (Safari sekmeyi öldürür) → 40'lık gruplar. Sunucu tek arşivde en
-    // fazla 500 kare paketliyor → 500'lük parçalar, her biri ayrı düğme.
-    const SHARE_BATCH = 40;
-    const ZIP_PART = 500;
-    const zipParts = Math.ceil(m.length / ZIP_PART);
-    const saveLabel = (from) => m.length <= SHARE_BATCH
-      ? tr('saveAll')
-      : tr('saveRange', { a: from + 1, b: Math.min(from + SHARE_BATCH, m.length) });
-    const zipButtons = zipParts <= 1
-      ? `<button class="${canShare ? 'ghost' : 'primary'}" id="zip">${esc(tr('zip'))}</button>`
-      : Array.from({ length: zipParts }, (_, i) =>
-          `<button class="${canShare || i > 0 ? 'ghost' : 'primary'} zip-part" data-part="${i + 1}">${esc(tr('zipPart', {
-            i: i + 1, n: zipParts, a: i * ZIP_PART + 1, b: Math.min((i + 1) * ZIP_PART, m.length),
-          }))}</button>`).join('');
-    h(`<h1>${esc(m.length === 1 ? tr('foundOne') : tr('foundMany', { n: m.length }))}</h1>
-       <p>${esc(tr('foundSub'))}</p>
-       ${canShare ? `<button class="primary" id="save">${esc(saveLabel(0))}</button>` : ''}
-       ${zipButtons}
-       <p class="muted" id="dl"></p>
-       <div class="grid">${m.map((x) =>
-         `<a href="${esc(x.uri)}" target="_blank" rel="noopener">
-            <img src="${esc(x.thumbUri || x.uri)}" alt="" loading="lazy" /></a>`).join('')}</div>
-       <p class="muted" style="margin-top:18px">
-         <a class="link" href="#" id="again">${esc(tr('tryAnother'))}</a> ·
-         <a class="link" href="../join/?code=${esc(codeFromUrl())}">${esc(tr('backToAlbum'))}</a></p>`);
-    document.getElementById('again').onclick = (e) => { e.preventDefault(); selfie(); };
-
-    const note = document.getElementById('dl');
-
-    // TELEFONDA "Fotoğraflara Kaydet" — `<a download>` ÇAPRAZ KAYNAKTA YOK
-    // SAYILIYOR (dosya firebasestorage'da, sayfa sharecam.app'te), Safari o
-    // durumda kaydetmek yerine görseli yeni sekmede açıyor. Doğru yol baytları
-    // okuyup paylaşım sayfasına vermek. Kova CORS'u bunun için açık.
-    const saveBtn = document.getElementById('save');
-    let saveFrom = 0; // sıradaki grubun başı; paylaşım başarılı olunca ilerler
-    if (saveBtn) saveBtn.onclick = async () => {
-      saveBtn.disabled = true;
-      const batch = m.slice(saveFrom, saveFrom + SHARE_BATCH);
-      try {
-        const files = [];
-        for (let i = 0; i < batch.length; i++) {
-          note.textContent = tr('preparing', { i: i + 1, n: batch.length });
-          const b = await (await fetch(batch[i].uri)).blob();
-          files.push(new File([b], `sharecam-${saveFrom + i + 1}.jpg`, { type: b.type || 'image/jpeg' }));
-        }
-        note.textContent = '';
-        await navigator.share({ files });
-        saveFrom = saveFrom + SHARE_BATCH >= m.length ? 0 : saveFrom + SHARE_BATCH;
-        saveBtn.textContent = saveLabel(saveFrom);
-      } catch (e) {
-        // Kullanıcı paylaşım sayfasını kapatırsa AbortError gelir — hata değil.
-        note.textContent = String(e?.name) === 'AbortError' ? '' : tr('saveFail');
-      }
-      saveBtn.disabled = false;
-    };
-
-    // part 0 = tek arşiv (≤500 kare, eski davranış); 1..n = 500'lük dilim.
-    const buildZip = async (btn, part) => {
-      btn.disabled = true; note.textContent = tr('zipBuilding');
-      try {
-        const ids = (part ? m.slice((part - 1) * ZIP_PART, part * ZIP_PART) : m).map((x) => x.id);
-        const { data } = await call('createMyPhotosZip')({ eventId: EVENT, mediaIds: ids, ...(part ? { part } : {}) });
-        note.textContent = tr('zipReady', { n: data.count });
-        // ZIP'te `download` niteliğine gerek yok: içerik tipi application/zip
-        // olduğu için tarayıcı sekmede açmaz, indirir.
-        location.href = data.url;
-      } catch (e) {
-        const msg = String(e.message || e.code || '');
-        note.textContent = msg.includes('Downloads are off')
-          ? tr('zipOff')
-          : tr('zipFail');
-      }
-      btn.disabled = false;
-    };
-    const zipBtn = document.getElementById('zip');
-    if (zipBtn) zipBtn.onclick = () => buildZip(zipBtn, 0);
-    document.querySelectorAll('.zip-part').forEach((btn) => {
-      btn.onclick = () => buildZip(btn, Number(btn.dataset.part));
-    });
+    const found = data.matches || [];
+    found.length ? show(found) : none();
   } catch (e) {
-    const code = String(e.message || e.code || '');
-    if (code.includes('consent-required')) return consent();
-    h(`<h1>${esc(tr('oops'))}</h1><p class="err">${esc(code)}</p>
-       <button class="ghost" onclick="location.reload()">${esc(tr('retry'))}</button>`);
+    String(e?.message).includes('consent-required') ? consent() : fail(e, () => search(fileObj));
   }
 }
 
-async function start(code) {
+function none() {
+  h(`<h1>${esc(tr('noneTitle'))}</h1>
+     <p>${esc(EVENT_NAME ? tr('noneBody', { event: EVENT_NAME }) : tr('noneBodyNoName'))}</p>
+     <button class="ghost" id="again">${esc(tr('tryAnother'))}</button>`);
+  document.getElementById('again').onclick = () => selfie();
+}
+
+/** Sonuç albümün kendi sayfasında açılır (web/src/Room.tsx > Found): gezme, büyütme ve kaydetme orada. */
+function show(found) {
   try {
-    const uid = await ensureAnon();
-    const ev = await resolveCode(code);
+    sessionStorage.setItem(FOUND_KEY, JSON.stringify({ eventId: EVENT, items: found }));
+  } catch {
+    return list(found); // tarayıcı depoyu kapatmış
+  }
+  location.replace(`../join/?code=${encodeURIComponent(codeFromUrl())}#found`);
+}
+
+/** Depo kapalıyken sonuç burada: ızgara + ZIP. Sunucu tek arşivde en fazla 500 kare paketliyor. */
+function list(m) {
+  const ZIP_PART = 500;
+  const parts = Math.ceil(m.length / ZIP_PART);
+  h(`<h1>${esc(m.length === 1 ? tr('foundOne') : tr('foundMany', { n: m.length }))}</h1>
+     <p>${esc(tr('foundSub'))}</p>
+     ${Array.from({ length: parts }, (_, i) =>
+       `<button class="primary zip" data-part="${i + 1}">${esc(parts === 1 ? tr('zip') : tr('zipPart', {
+         i: i + 1, n: parts, a: i * ZIP_PART + 1, b: Math.min((i + 1) * ZIP_PART, m.length),
+       }))}</button>`).join('')}
+     <p class="muted" id="dl"></p>
+     <div class="grid">${m.map((x) =>
+       `<a href="${esc(x.uri)}" target="_blank" rel="noopener">
+          <img src="${esc(x.thumbUri || x.uri)}" alt="" loading="lazy" /></a>`).join('')}</div>
+     <p class="muted" style="margin-top:18px">
+       <a class="link" href="#" id="again">${esc(tr('tryAnother'))}</a> ·
+       <a class="link" href="../join/?code=${esc(codeFromUrl())}">${esc(tr('backToAlbum'))}</a></p>`);
+  document.getElementById('again').onclick = (e) => { e.preventDefault(); selfie(); };
+  const note = document.getElementById('dl');
+  document.querySelectorAll('.zip').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true; note.textContent = tr('zipBuilding');
+      try {
+        const part = Number(btn.dataset.part);
+        const ids = m.slice((part - 1) * ZIP_PART, part * ZIP_PART).map((x) => x.id);
+        const { data } = await call('createMyPhotosZip')({ eventId: EVENT, mediaIds: ids, ...(parts > 1 ? { part } : {}) });
+        note.textContent = tr('zipReady', { n: data.count });
+        location.href = data.url;
+      } catch (e) {
+        note.textContent = tr(String(e?.message).includes('Downloads are off') ? 'zipOff' : 'zipFail');
+      }
+      btn.disabled = false;
+    };
+  });
+}
+
+/**
+ * ZIP ÜYELİK İSTER (createMyPhotosZip: host ya da ban'sız misafir). Galeriden gelen
+ * zaten misafirdir; doğrudan bu adrese gelen sessizce katılır. Kaydı VARSA dokunulmaz:
+ * adı "Fotoğraf arayan" diye eziliyordu.
+ */
+async function beGuest(uid) {
+  try {
+    const at = doc(db, 'events', EVENT, 'guests', uid);
+    if ((await getDoc(at)).exists()) return;
+    let name = null;
+    try { name = localStorage.getItem('sharecam.name'); } catch { /* depo kapalı */ }
+    await setDoc(at, { uid, name: name || tr('guestName'), joinedAt: Date.now(), banned: false });
+  } catch { /* kota dolu ya da katılım kapalı: arama yine çalışır, ZIP çalışmaz */ }
+}
+
+async function start(code) {
+  wait(tr('lookingUp'));
+  // Albümdeki "Başka bir selfie dene" buradan gelir: rızası zaten kayıtlı (değilse
+  // sunucu `consent-required` der ve rıza ekranı açılır).
+  const again = location.hash === '#again';
+  try {
+    const [uid, ev] = await Promise.all([ensureAnon(), resolveCode(code)]);
     if (!ev) return askCode(tr('codeBad'));
     EVENT = ev.id; EVENT_NAME = ev.name;
-
-    // ZIP ÜYELİK İSTER (createMyPhotosZip: host ya da ban'sız misafir). Galeriden
-    // gelen zaten misafirdir; doğrudan bu adrese gelen DEĞİLDİ ve indirme
-    // "Not a participant" ile düşüyordu. Sessizce katıl: isim sormuyoruz çünkü
-    // burada kimse fotoğraf YÜKLEMİYOR — isim yükleyenin kim olduğunu göstermek
-    // için var. Kayıt zaten varsa merge hiçbir şeyi bozmaz.
-    try {
-      await setDoc(
-        doc(db, 'events', EVENT, 'guests', uid),
-        { uid, name: tr('guestName'), joinedAt: Date.now(), banned: false },
-        { merge: true },
-      );
-    } catch { /* kota dolu ya da katılım kapalı: arama yine çalışır, ZIP çalışmaz */ }
     history.replaceState(null, '', `?code=${encodeURIComponent(code)}`);
-
     // Kapı rıza ekranı AÇILMADAN önce sorulur: kimse rıza vermeye davet edilip
     // sonra reddedilmez. Aynı çağrı fonksiyonu ısıtır (soğuk başlangıç ~4 sn).
-    const { data } = await call('faceGateCheck')({});
-    data.allowed ? consent() : blocked();
+    const [{ data }] = await Promise.all([call('faceGateCheck')({}), beGuest(uid)]);
+    if (!data.allowed) blocked();
+    else if (again) selfie();
+    else consent();
   } catch (e) {
-    h(`<h1>${esc(tr('oops'))}</h1><p class="err">${esc(e.message || e.code)}</p>
-       <button class="ghost" onclick="location.reload()">${esc(tr('retry'))}</button>`);
+    fail(e, () => start(code));
   }
 }
 

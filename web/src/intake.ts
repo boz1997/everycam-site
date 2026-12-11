@@ -33,6 +33,14 @@ export function asMedia(file: File): File | null {
   return new File([file], file.name, { type, lastModified: file.lastModified });
 }
 
+/**
+ * Dosyanın oturum içi imzası. Yükleyiciler aynı imzayı kuyruğa İKİNCİ kez almaz —
+ * bir klasörü iki kez bırakmak (sürükle-bırak ile kolay) baytları yeniden yüklerdi.
+ */
+export function fileSeed(file: File): string {
+  return `${file.name}|${file.size}|${file.lastModified}`;
+}
+
 /** Sürüklenen giriş (dosya ya da klasör) → içindeki dosyalar, alt klasörler dahil. */
 export async function filesFromEntry(entry: FileSystemEntry): Promise<File[]> {
   if (entry.isFile) {

@@ -95,7 +95,8 @@ try {
   mark(opened && !notFound, 'web istemcisi: etkinliği adıyla açtı', opened ? name : notFound ? '"No event found" gösterdi' : 'etkinlik adı hiç gelmedi');
   await page.getByPlaceholder('Your name').fill('ZZ e2e web');
   await page.getByRole('button', { name: 'Join the album' }).click();
-  const addBtn = page.getByRole('button', { name: 'Add photos or videos' });
+  // Etkinlik Spark: video yok, düğme "Add photos". Öteki paketlerde "Add photos or videos".
+  const addBtn = page.getByRole('button', { name: /^Add photos/ });
   mark(await addBtn.waitFor({ state: 'visible', timeout: 60000 }).then(() => true).catch(() => false), 'web istemcisi: katıldı, yükleme çubuğu geldi');
   mark(!(await page.getByRole('button', { name: 'Add a folder' }).isVisible().catch(() => false)), 'iPhone: "Add a folder" GİZLİ (dokunmatikte klasör seçici yok)');
 
@@ -107,7 +108,7 @@ try {
     return c.toDataURL('image/jpeg', 0.85);
   });
   const jpeg = Buffer.from(dataUrl.split(',')[1], 'base64');
-  await page.locator('input[type=file][accept="image/*,video/*"]').setInputFiles({ name: 'zz-picker.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await page.locator('input[type=file][multiple]:not([webkitdirectory])').setInputFiles({ name: 'zz-picker.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   // Bırakma: sayfada DataTransfer kur, window'a dragenter → drop. Örtü ("Drop
   // photos…") görünmeli, sonra kuyruğa girmeli. Ürün kodu window'u dinliyor.
   const dropped = await page.evaluate(async () => {

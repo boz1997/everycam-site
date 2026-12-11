@@ -27,8 +27,7 @@ import { collection, doc, getDocs, onSnapshot, query, where, writeBatch } from '
 import { httpsCallable } from 'firebase/functions';
 import { guestFunctions, hostAuth, hostDb, migrateLegacyHostSession } from '../hostSession';
 import { detectLang, LANG_LABEL, LANGS, makeT, saveLang, type Lang } from '../i18n';
-import { asMedia, collectDrop, hasFiles } from '../intake';
-import { fileSeed } from '../events';
+import { asMedia, collectDrop, fileSeed, hasFiles } from '../intake';
 import { issueResult, originalVerdict, PackageFullError, uploadOriginal, uploadVideo, VideoQuotaError, VideoTooLongError, watchGallery, type GalleryResult } from './originals';
 import { ORIGINAL_TYPES, videoMaxSeconds } from '../mediaRules';
 import { IconPlus } from '../components/Brand';

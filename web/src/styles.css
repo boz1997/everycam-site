@@ -66,6 +66,7 @@ input { font-family: inherit; }
 }
 
 .muted { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 6px 0 0; }
+.muted a { color: inherit; }
 
 .btn {
   display: flex;
@@ -114,6 +115,20 @@ input { font-family: inherit; }
 
 /* A visible label above a field (the album's code screen, review P2). */
 .field-label { display: block; width: 100%; text-align: left; font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+
+.field.name { margin-top: 20px; }
+.card-cover { display: block; width: calc(100% + 48px); height: 130px; margin: -28px -24px 22px; object-fit: cover; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+
+/* "Mert değil misin? Adını değiştir" */
+.name-line { display: block; margin: 26px auto 0; padding: 8px; color: var(--ink-soft); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+.name-form { display: flex; gap: 10px; margin-top: 26px; }
+.name-form .field { flex: 1; min-width: 0; }
+.name-form .btn { width: auto; flex: none; }
+
+/* Selfie aramasının sonucu. */
+.found > .btn { margin-top: 14px; }
+.found-links { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.found-links .btn { text-decoration: none; }
 
 /* ---------- marka ---------- */
 .brand { display: inline-flex; align-items: center; gap: 9px; }
@@ -180,7 +195,7 @@ input { font-family: inherit; }
 .banner.private { background: rgba(199, 154, 46, 0.1); border-color: rgba(199, 154, 46, 0.35); color: #6b5312; }
 
 /* ---------- galeri ---------- */
-.wrap { max-width: 720px; margin: 0 auto; padding: 0 14px 150px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 14px 190px; }
 
 .grid {
   display: grid;
@@ -191,6 +206,7 @@ input { font-family: inherit; }
 @media (min-width: 560px) { .grid { grid-template-columns: repeat(4, 1fr); gap: 7px; } }
 
 .tile {
+  -webkit-tap-highlight-color: transparent;
   position: relative;
   aspect-ratio: 1;
   border-radius: var(--r-sm);
@@ -228,15 +244,31 @@ input { font-family: inherit; }
   font-size: 10.5px;
   font-weight: 600;
 }
-.tile-video {
+.tile-video { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+/* Kapağı olmayan videoda zemin açık renk: beyaz işaret orada görünmüyordu. */
+.tile-video svg { width: 42px; height: 42px; padding: 9px; border-radius: 50%; background: rgba(0, 0, 0, 0.5); color: #fff; }
+
+/* Galeri gelene kadar yer tutan kareler. */
+.tile.waiting { animation: waiting 1.4s ease-in-out infinite; }
+@keyframes waiting { 50% { opacity: 0.45; } }
+
+.grid-tools { display: flex; justify-content: flex-end; margin: 14px 0 -6px; }
+.grid-tools .chip { min-height: 34px; padding: 5px 15px; font-size: 13px; }
+.tile-check {
   position: absolute;
-  inset: 0;
+  right: 6px;
+  top: 6px;
   display: grid;
   place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.28);
   color: #fff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
 }
+.tile.picked .tile-check { background: var(--accent); }
+.tile.picked img { opacity: 0.7; }
 
 .empty { text-align: center; padding: 54px 20px; }
 .empty h3 { font-size: 19px; }
@@ -280,20 +312,27 @@ input { font-family: inherit; }
   text-align: center;
 }
 
-.queue { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
-.queue-summary { font-size: 12.5px; font-weight: 600; color: var(--ink); }
-.queue-more, .queue-notice { font-size: 12.5px; color: var(--ink-soft); }
-.queue-notice { margin-bottom: 10px; }
+.dock-progress { margin-bottom: 10px; }
+.dock-progress .bar { display: block; }
+.dock-progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 7px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+.dock-progress strong { font-weight: 600; color: var(--ink); }
+.dock-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; color: var(--ink); }
+.dock-note.ok { color: var(--accent); font-weight: 600; }
+.dock-failed { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--danger); }
+.dock-failed span { flex: 1; }
+.dock-failed .chip { flex: none; min-height: 34px; }
 .dock-actions { display: flex; gap: 10px; }
 .dock-actions .btn { flex: 1; }
-.queue-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-soft); }
-.queue-thumb { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg-alt); }
+.dock-actions .btn.square { flex: none; width: 58px; padding: 0; }
+/* Seçim çubuğu yükleme çubuğunun üstüne biner. */
+.dock.picking { z-index: 45; background: var(--bg); }
+.picking-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 13.5px; font-weight: 600; }
+.picking-row .chip { min-height: 34px; }
 .bar { flex: 1; height: 5px; border-radius: 3px; background: var(--bg-alt); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent); transition: width 0.2s ease; }
-.queue-row.failed .bar > i { background: var(--danger); }
 
-/* ---------- lightbox ---------- */
-.lightbox {
+/* ---------- açık fotoğraf ---------- */
+.viewer {
   position: fixed;
   top: 0;
   left: 0;
@@ -309,72 +348,66 @@ input { font-family: inherit; }
   /* TAM OPAK: yarı saydam bırakınca arkadaki galeri fotoğrafın üstünden
      okunuyor ve kare "kirli" görünüyordu. */
   background: var(--accent-dark);
+  color: var(--on-accent);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
 }
-.lightbox-media { position: relative; flex: 1; min-height: 0; }
-/* Resim MUTLAK konumlu ve ölçüsü kapsayıcıdan hesaplanıyor; ölçekleme işini
-   object-fit yapıyor.
-
-   Neden bu kadar dolambaçlı: kapsayıcı `display:grid; place-items:center` idi ve
-   resimde `max-height:100%` vardı. place-items:center OTOMATİK bir satır izi
-   üretiyor, yüzdelik yükseklik de otomatik ize karşı çözülemediği için sessizce
-   `auto`ya düşüyor — yani resim en-boy oranından boyutlanıyor ve kutudan taşıyordu.
-   1320x2868 mağaza kareleri geldiğinde taşma 95px'e çıktı: fotoğraf ortalanmamış
-   görünüyor ve altı "Kaydet" barının altına giriyordu.
-
-   Mutlak konumda kapsayıcı blok kesin (flex:1 + min-height:0), yüzde güvenle
-   çözülüyor ve taşma matematiksel olarak imkânsız. */
-.lightbox-media img, .lightbox-media video {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  width: calc(100% - 24px);
-  height: calc(100% - 24px);
-  object-fit: contain;
-  border-radius: var(--r-sm);
+.viewer-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
 }
-/* Kaydırma sırasında tarayıcının kendi resim sürükleme/seçme davranışı devreye
-   girip hareketi yarıda kesiyordu. */
-.lightbox-media img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.viewer-bar:first-child { justify-content: space-between; padding-top: calc(12px + env(safe-area-inset-top)); }
+.viewer-bar:last-child { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.viewer-owner { font-size: 13.5px; opacity: 0.85; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-count { font-size: 13px; opacity: 0.7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viewer-gap { flex: 1; }
+.viewer-hint { font-size: 13.5px; }
+/* Parmak hareketlerini sayfa değil biz yönetiyoruz (viewerGestures.ts). */
+.viewer-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.viewer-rail, .viewer-zoom { position: absolute; inset: 0; }
+.viewer-slide { position: absolute; top: 0; bottom: 0; width: 100%; overflow: hidden; }
+.viewer-slide > .spinner { position: absolute; left: 50%; top: 50%; margin: -17px 0 0 -17px; border-color: rgba(243, 238, 226, 0.25); border-top-color: var(--on-accent); background: rgba(0, 0, 0, 0.4); box-shadow: 0 0 0 10px rgba(0, 0, 0, 0.4); }
+/* Resim MUTLAK konumlu, sığdırmayı object-fit yapıyor. Izgara/flex ile ortalayınca
+   yüzdelik yükseklik çözülemiyor ve uzun kareler (1320x2868) kutudan taşıyordu. */
+.viewer-zoom img, .viewer-slide > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.viewer-zoom img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.viewer-broken { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.viewer-broken p { margin: 0; font-size: 15px; }
 
 /* Masaüstünde ok düğmeleri. Dokunmatikte kaydırma var, orada gizleniyorlar:
    parmakla basılacak kadar büyük bir düğme fotoğrafın üstünü kapatıyor. */
-.lightbox-nav {
+.viewer-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   width: 44px;
   height: 44px;
-  border: 0;
   border-radius: var(--r-pill);
   background: rgba(0, 0, 0, 0.38);
   color: #fff;
   font-size: 28px;
   line-height: 1;
-  cursor: pointer;
 }
-.lightbox-nav.prev { left: 10px; }
-.lightbox-nav.next { right: 10px; }
-@media (hover: none) {
-  .lightbox-nav { display: none; }
-}
-.lightbox-count { font-size: 13px; opacity: 0.7; font-variant-numeric: tabular-nums; }
-.lightbox-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px calc(18px + env(safe-area-inset-bottom));
-  color: var(--on-accent);
-}
-.lightbox-owner { font-size: 13.5px; opacity: 0.85; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-nav.prev { left: 10px; }
+.viewer-nav.next { right: 10px; }
+@media (hover: none) { .viewer-nav { display: none; } }
+
+/* "Albümden silinsin mi?" — alt çubuğun yerine geçer. */
+.viewer-ask { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: inherit; background: var(--accent-dark); }
+.viewer-ask p { flex: 1; margin: 0; font-size: 14.5px; }
+
 .icon-btn {
   text-decoration: none; /* <a> olarak da kullanılıyor (indirme) */
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 40px;
   padding: 9px 14px;
   border-radius: var(--r-pill);
   background: rgba(243, 238, 226, 0.14);
@@ -382,6 +415,8 @@ input { font-family: inherit; }
   font-size: 13.5px;
   font-weight: 600;
 }
+.icon-btn:disabled { opacity: 0.6; cursor: default; }
+.icon-btn.danger { background: var(--danger); }
 .icon-btn.on { background: var(--on-accent); color: var(--accent); }
 
 /* ---------- alt bilgi ---------- */

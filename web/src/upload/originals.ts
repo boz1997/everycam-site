@@ -13,7 +13,7 @@
 import { collection, doc, documentId, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
 import { hostDb as db, hostStorage as storage } from '../hostSession';
-import { makeThumb, prepare } from '../events';
+import { videoExt, videoMeta, videoPoster } from '../video';
 import { ORIGINAL_TYPES, originalExt } from '../mediaRules';
 
 /**
@@ -184,12 +184,12 @@ export async function uploadVideo(
   const mediaRef = doc(db, 'events', eventId, 'media', id);
   if ((await getDoc(mediaRef)).exists()) return 'exists';
 
-  const prepared = await prepare(file);
+  const prepared = await videoMeta(file);
   // SÜRE tavanı pakete göre; ölçülemeyen süre (0) geçer, boyut tavanı yok.
-  if (maxSeconds !== null && (prepared.durationSec ?? 0) > maxSeconds) throw new VideoTooLongError('video-too-long');
-  const path = `events/${eventId}/${uid}/${id}.${prepared.ext}`;
-  const task = uploadBytesResumable(storageRef(storage, path), prepared.blob, {
-    contentType: prepared.blob.type || file.type || 'video/mp4',
+  if (maxSeconds !== null && prepared.durationSec > maxSeconds) throw new VideoTooLongError('video-too-long');
+  const path = `events/${eventId}/${uid}/${id}.${videoExt(file)}`;
+  const task = uploadBytesResumable(storageRef(storage, path), file, {
+    contentType: file.type || 'video/mp4',
   });
   await new Promise<void>((resolve, reject) => {
     task.on(
@@ -207,7 +207,7 @@ export async function uploadVideo(
   let thumbUri: string | null = null;
   let thumbPath: string | null = null;
   try {
-    const blob = await makeThumb(file);
+    const blob = await videoPoster(file);
     if (blob) {
       thumbPath = `events/${eventId}/${uid}/${id}_thumb.jpg`;
       const tRef = storageRef(storage, thumbPath);

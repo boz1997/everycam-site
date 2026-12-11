@@ -93,6 +93,9 @@ export interface Backend {
   /** A callable function's address, for a page that calls it without the functions
    *  SDK (the guest page: events.ts joinByServer). */
   callableUrl(name: string): string;
+  /** Firestore's REST documents root, for the guest page's event lookup: it must
+   *  answer before the Firebase SDK has even been downloaded (eventLookup.ts). */
+  firestoreRest: string;
   /** A small always-visible label, or null (production). */
   badge: string | null;
 }

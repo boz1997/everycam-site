@@ -78,7 +78,7 @@ Notes from the page:
 - We do not sell or rent your data to anyone. We do not show ads inside the app. We do not use your photos to train AI models.
 - Only the items you explicitly choose to upload leave your device.
 - Albums are stored in the EU: the database in Frankfurt, photos and videos in Belgium.
-- This website uses no cookies, analytics or trackers.
+- This website uses no cookies or ad trackers. Visits are counted without identifying anyone.
 - [Privacy policy](https://sharecam.app/privacy.html)
 
 ## Links

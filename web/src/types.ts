@@ -24,6 +24,8 @@ export interface EventDoc {
   planId: string;
   /** 'host' = fotoğrafçı etkinliği: misafir yüklemez, yalnız görür ve selfie ile arar. */
   uploadPolicy: 'all' | 'host';
+  /** Paketin sınırları (satın almada dondurulmuşsa o); -1 = sınırsız. */
+  limits: { photos: number; videos: number; guests: number };
 }
 
 export interface MediaDoc {
@@ -42,15 +44,4 @@ export interface MediaDoc {
   durationSec?: number;
   likeCount: number;
   likedByMe: boolean;
-}
-
-/** Kuyruktaki bir yükleme. Native taraftaki QueueItem'ın web karşılığı. */
-export interface UploadItem {
-  id: string;
-  file: File;
-  kind: MediaKind;
-  progress: number; // 0..1
-  status: 'queued' | 'uploading' | 'done' | 'failed';
-  error?: string;
-  previewUrl: string;
 }

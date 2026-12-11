@@ -1,163 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
-import { fileSeed, uploadOne, UploadError } from '../events';
+import { takesVideo } from '../eventDoc';
+import { collectDrop, hasFiles } from '../intake';
 import { videoMaxSeconds } from '../mediaRules';
-import { asMedia, collectDrop, hasFiles } from '../intake';
-import type { EventDoc, UploadItem } from '../types';
-import { IconPlus } from './Brand';
+import { isAndroid } from '../save';
+import { useUploads } from '../uploads';
+import type { EventDoc } from '../types';
+import { IconCamera, IconCheck, IconPlus, IconVideo } from './Brand';
 
 interface Props {
   event: EventDoc;
   uid: string;
   name: string;
+  has: (mediaId: string) => boolean;
   t: (k: string) => string;
 }
 
-// Kuyrukta AYNI ANDA çizilen satır sayısı (başarısızlar hariç). Bir klasör 800
-// kare getirebiliyor; 800 <img> önizlemesi dock'u ekranın dışına taşırır ve
-// hepsini birden çözmek belleği yer. Gerisi tek satır sayı olarak yazılır.
-const VISIBLE_ROWS = 5;
-
+// Klasör seçici yalnız masaüstünde: dokunmatik cihazda ya açılmaz ya da sıradan
+// dosya seçiciye düşer — ikisi de "çalışmıyor" gibi görünür.
+const DESKTOP = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /**
- * Alt yükleme çubuğu. Dosyalar SIRAYLA yüklenir — paralel yükleme düğün
- * wifi'ında bant genişliğini bölüp hepsini birden yavaşlatıyor ve ilerleme
- * çubuğunu anlamsızlaştırıyor.
- *
- * Başarısız olan satır kuyrukta KALIR ve tek dokunuşla tekrar denenir; sessizce
- * kaybolan yükleme, misafirin "yükledim sanmıştım" dediği durumdur.
- *
- * Üç giriş yolu, hepsi aynı kuyruğa: dosya seçici (her cihaz), klasör seçici
- * (yalnız masaüstü — iOS Safari `webkitdirectory` tanımaz) ve sayfanın
- * tamamına sürükle-bırak (dosya da klasör de, alt klasörler dahil).
+ * Alt yükleme çubuğu. Galeriden seçme (her cihaz), kamera (Android: oradaki fotoğraf
+ * seçicide kamera yok), klasör ve sayfanın tamamına sürükle-bırak (masaüstü).
  */
-export function Uploader({ event, uid, name, t }: Props) {
-  const [queue, setQueue] = useState<UploadItem[]>([]);
-  const [doneCount, setDoneCount] = useState(0);
+export function Uploader({ event, uid, name, has, t }: Props) {
+  const up = useUploads({ event, uid, name, has });
   const [dragging, setDragging] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dirRef = useRef<HTMLInputElement>(null);
-  const busyRef = useRef(false);
-  // Akan döngü kuyruğun O ANKİ hâlini görmek zorunda: yükleme sürerken seçilen
-  // dosyalar da aynı turda ele alınacak. State tek başına yetmez, çünkü döngü
-  // await'lerin arasında yaşıyor ve kendisini başlatan render'ın değerine
-  // kilitli kalıyor.
-  const queueRef = useRef<UploadItem[]>([]);
-  // Bu oturumda kuyruğa girmiş her dosyanın imzası (bitmişler dahil): aynı
-  // klasörü ikinci kez bırakmak yeniden yüklemesin.
-  const seenRef = useRef<Set<string>>(new Set());
-  // Klasör seçici yalnız masaüstünde: dokunmatik cihazda seçici ya açılmaz ya
-  // da sıradan dosya seçiciye düşer — ikisi de "çalışmıyor" gibi görünür.
-  const desktop = useRef(
-    typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches,
-  ).current;
+  const pick = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const recorder = useRef<HTMLInputElement>(null);
+  const video = takesVideo(event);
 
-  const commit = (next: UploadItem[]) => {
-    queueRef.current = next;
-    setQueue(next);
-  };
-  const patch = (id: string, next: Partial<UploadItem>) =>
-    commit(queueRef.current.map((it) => (it.id === id ? { ...it, ...next } : it)));
-  const drop = (id: string) => commit(queueRef.current.filter((it) => it.id !== id));
-
-  async function upload(item: UploadItem) {
-    patch(item.id, { status: 'uploading', progress: 0, error: undefined });
-    try {
-      await uploadOne(event, uid, name, item.file, (p) => patch(item.id, { progress: p }));
-      patch(item.id, { status: 'done', progress: 1 });
-      setDoneCount((n) => n + 1);
-      // Tamamlananı kısa süre sonra listeden düşür: galeri zaten canlı
-      // güncelleniyor, kuyruk kalabalık kalmasın.
-      setTimeout(() => {
-        drop(item.id);
-        URL.revokeObjectURL(item.previewUrl);
-      }, 1200);
-    } catch (e) {
-      const reason =
-        e instanceof UploadError && e.message === 'video-too-long'
-          ? // Sayı metne GÖMÜLMEZ: tavan pakete göre değişir, dokuz dil de aynı değeri basar.
-            t('videoTooLong').replace('{sec}', String(videoMaxSeconds(event.planId) ?? 0))
-          : e instanceof UploadError && e.message === 'quota-reached'
-            ? t('quotaReached')
-            : t('uploadFailed');
-      patch(item.id, { status: 'failed', error: reason });
-    }
-  }
-
-  /**
-   * Sabit bir listeyi değil, kuyruğun kendisini tüketir.
-   *
-   * Eskiden `drain(items)` seçilen partiyi alıyor ve meşgulse hiçbir şey
-   * yapmadan dönüyordu — yani ilk yükleme sürerken seçilen dosyalar sonsuza
-   * kadar %0'da kalıyordu: satır ekranda duruyor, yükleme hiç başlamıyor,
-   * hata da verilmiyor. Tek partide seçince görünmez, çünkü hepsi aynı dizide.
-   */
-  async function drain() {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    try {
-      for (;;) {
-        const next = queueRef.current.find((it) => it.status === 'queued');
-        if (!next) break;
-        await upload(next);
-      }
-    } finally {
-      busyRef.current = false;
-    }
-  }
-
-  function flash(text: string) {
-    setNotice(text);
-    window.setTimeout(() => setNotice((cur) => (cur === text ? null : cur)), 4000);
-  }
-
-  /** Üç giriş yolunun ortak ağzı: ele, imzayı kontrol et, sırala, kuyruğa al. */
-  function enqueue(raw: File[]) {
-    if (raw.length === 0) return;
-    const fresh: File[] = [];
-    for (const f of raw) {
-      const media = asMedia(f);
-      if (!media) continue;
-      const seed = fileSeed(media);
-      if (seenRef.current.has(seed)) continue;
-      seenRef.current.add(seed);
-      fresh.push(media);
-    }
-    if (fresh.length === 0) {
-      // Hepsi elendiyse söyle: sessiz kalmak "sürükledim ama olmadı" demek.
-      if (raw.length > 0 && !raw.some((f) => seenRef.current.has(fileSeed(f)))) flash(t('noMediaFound'));
-      return;
-    }
-    // Klasör okuma sırası dosya sistemine bağlı ve rastgele görünür; ada göre
-    // (sayı bilinçli: IMG_2 < IMG_10) sıralamak ilerlemeyi takip edilir kılar.
-    fresh.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const stamp = Date.now();
-    const items: UploadItem[] = fresh.map((file, i) => ({
-      id: `${stamp}_${i}_${file.name}`,
-      file,
-      kind: file.type.startsWith('video/') ? 'video' : 'photo',
-      progress: 0,
-      status: 'queued',
-      previewUrl: URL.createObjectURL(file),
-    }));
-    commit([...queueRef.current, ...items]);
-    void drain();
-  }
-
-  function onPick(input: HTMLInputElement | null) {
-    if (!input?.files) return;
-    enqueue(Array.from(input.files));
+  const onPick = (input: HTMLInputElement) => {
+    void up.add(Array.from(input.files ?? []));
     input.value = '';
-  }
-
-  const retry = (item: UploadItem) => {
-    patch(item.id, { status: 'queued', error: undefined, progress: 0 });
-    void drain();
   };
 
   // Sürükle-bırak SAYFANIN TAMAMINDA: misafir dosyayı dock'a değil galeriye
   // bırakıyor. Derinlik sayacı şart — çocuk öğeler arasında geçerken
   // dragleave/dragenter çifti ateşleniyor, tek bayrak titrerdi.
+  const add = useRef(up.add);
+  add.current = up.add;
   useEffect(() => {
     let depth = 0;
     const onEnter = (e: DragEvent) => {
@@ -182,7 +66,7 @@ export function Uploader({ event, uid, name, t }: Props) {
       depth = 0;
       setDragging(false);
       if (!e.dataTransfer) return;
-      void collectDrop(e.dataTransfer).then(enqueue);
+      void collectDrop(e.dataTransfer).then((files) => add.current(files));
     };
     window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragover', onOver);
@@ -194,15 +78,29 @@ export function Uploader({ event, uid, name, t }: Props) {
       window.removeEventListener('dragleave', onLeave);
       window.removeEventListener('drop', onDrop);
     };
-    // enqueue kuyruğu ref üzerinden görüyor; dinleyiciler bir kez bağlanır.
   }, []);
 
-  const failed = queue.filter((it) => it.status === 'failed');
-  const live = queue.filter((it) => it.status !== 'failed');
-  const shown = [...failed, ...live.slice(0, VISIBLE_ROWS)];
-  const hiddenCount = Math.max(0, live.length - VISIBLE_ROWS);
-  // Biten satır 1,2 sn daha listede kalıyor; o pencerede iki kez sayılmasın.
-  const total = doneCount + queue.filter((it) => it.status !== 'done').length;
+  const failure = (reason: 'network' | 'unreadable' | 'too-long') => {
+    const n = up.failed.get(reason);
+    if (!n) return null;
+    const text =
+      reason === 'too-long'
+        ? `${t('videoTooLong').replace('{sec}', String(videoMaxSeconds(event.planId) ?? 0))}${n > 1 ? ` (${n})` : ''}`
+        : t(reason === 'network' ? 'netFailed' : 'fileUnreadable').replace('{n}', String(n));
+    return (
+      <div className="dock-failed" role="alert">
+        <span>{text}</span>
+        {reason === 'network' && (
+          <button className="chip" onClick={up.retry}>
+            {t('retry')}
+          </button>
+        )}
+        <button className="chip" onClick={() => up.dismiss(reason)} aria-label={t('close')}>
+          ✕
+        </button>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -213,65 +111,56 @@ export function Uploader({ event, uid, name, t }: Props) {
       )}
       <div className="dock">
         <div className="dock-inner">
-          {queue.length > 0 && (
-            <div className="queue">
-              {total > 1 && (
-                <div className="queue-summary">
-                  {t('uploadedCount').replace('{done}', String(doneCount)).replace('{total}', String(total))}
-                </div>
-              )}
-              {shown.map((item) => (
-                <div key={item.id} className={`queue-row${item.status === 'failed' ? ' failed' : ''}`}>
-                  <img className="queue-thumb" src={item.previewUrl} alt="" />
-                  {item.status === 'failed' ? (
-                    <>
-                      <span style={{ flex: 1 }}>{item.error}</span>
-                      <button className="chip" onClick={() => retry(item)}>
-                        {t('retry')}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="bar">
-                        <i style={{ width: `${Math.round(item.progress * 100)}%` }} />
-                      </span>
-                      <span style={{ width: 34, textAlign: 'right' }}>{Math.round(item.progress * 100)}%</span>
-                    </>
-                  )}
-                </div>
-              ))}
-              {hiddenCount > 0 && (
-                <div className="queue-more">{t('moreWaiting').replace('{n}', String(hiddenCount))}</div>
-              )}
+          {up.active && (
+            <div className="dock-progress" role="status">
+              <span className="bar">
+                <i style={{ width: `${Math.round(up.progress * 100)}%` }} />
+              </span>
+              <p>
+                <strong>{t('uploadedCount').replace('{done}', String(up.done)).replace('{total}', String(up.total))}</strong>
+                {t(up.online ? 'keepOpen' : 'netDown')}
+              </p>
             </div>
           )}
+          {!up.active && up.finished > 0 && (
+            <p className="dock-note ok" role="status">
+              <IconCheck /> {t('uploadedOk').replace('{n}', String(up.finished))}
+            </p>
+          )}
+          {up.notice && (
+            <p className="dock-note" role="alert">
+              {t(up.notice)}
+            </p>
+          )}
+          {failure('network')}
+          {failure('unreadable')}
+          {failure('too-long')}
 
-          {notice && <div className="queue-notice">{notice}</div>}
+          <input ref={pick} type="file" accept={video ? 'image/*,video/*' : 'image/*'} multiple hidden onChange={(e) => onPick(e.currentTarget)} />
+          {DESKTOP && (
+            // webkitdirectory React tiplerinde yok; öznitelik olarak basılıyor.
+            // accept burada YOK SAYILIR — eleme asMedia'da.
+            <input ref={folder} type="file" multiple hidden {...({ webkitdirectory: '' } as Record<string, string>)} onChange={(e) => onPick(e.currentTarget)} />
+          )}
+          {isAndroid && <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.currentTarget)} />}
+          {isAndroid && video && <input ref={recorder} type="file" accept="video/*" capture="environment" hidden onChange={(e) => onPick(e.currentTarget)} />}
 
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            hidden
-            onChange={(e) => onPick(e.currentTarget)}
-          />
-          {/* webkitdirectory React tiplerinde yok; öznitelik olarak basılıyor.
-              accept burada YOK SAYILIR — eleme asMedia'da. */}
-          <input
-            ref={dirRef}
-            type="file"
-            multiple
-            hidden
-            {...({ webkitdirectory: '' } as Record<string, string>)}
-            onChange={(e) => onPick(e.currentTarget)}
-          />
           <div className="dock-actions">
-            <button className="btn" onClick={() => inputRef.current?.click()}>
-              <IconPlus /> {t('addPhotos')}
+            {isAndroid && (
+              <button className="btn ghost square" onClick={() => camera.current?.click()} aria-label={t('takePhoto')}>
+                <IconCamera />
+              </button>
+            )}
+            {isAndroid && video && (
+              <button className="btn ghost square" onClick={() => recorder.current?.click()} aria-label={t('takeVideo')}>
+                <IconVideo />
+              </button>
+            )}
+            <button className="btn" onClick={() => pick.current?.click()}>
+              <IconPlus /> {t(isAndroid ? 'fromGallery' : video ? 'addPhotos' : 'addPhotosOnly')}
             </button>
-            {desktop && (
-              <button className="btn ghost" onClick={() => dirRef.current?.click()}>
+            {DESKTOP && (
+              <button className="btn ghost" onClick={() => folder.current?.click()}>
                 {t('addFolder')}
               </button>
             )}

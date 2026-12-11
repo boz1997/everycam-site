@@ -60,12 +60,12 @@ export default defineConfig(({ command, mode }) => {
     build: {
       outDir: '../join',
       emptyOutDir: true,
-      // Dört sayfa: misafir istemcisi (/join/), fotoğrafçının masaüstü yükleyicisi
-      // (/join/upload/), çiftin albümü (/join/album/) ve etkinlik sahibinin paneli
-      // (/join/host/; kısa adres sharecam.app/host → host/index.html yönlendirir).
+      // Üç sayfa: fotoğrafçının masaüstü yükleyicisi (/join/upload/), çiftin albümü
+      // (/join/album/) ve etkinlik sahibinin paneli (/join/host/; kısa adres
+      // sharecam.app/host → host/index.html yönlendirir). Misafir sayfası (/join/)
+      // ayrı derlenir: vite.guest.config.ts.
       rollupOptions: {
         input: {
-          main: resolve(__dirname, 'index.html'),
           upload: resolve(__dirname, 'upload/index.html'),
           album: resolve(__dirname, 'album/index.html'), // çiftin albüm sayfası (/join/album/)
           host: resolve(__dirname, 'host/index.html'), // etkinlik sahibinin paneli (/join/host/)

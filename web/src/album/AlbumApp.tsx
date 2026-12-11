@@ -16,11 +16,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { doc, getDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, ensureAnon } from '../firebase';
-import { listMediaPage } from '../events';
+import { useAlbumPages } from '../albumPages';
+import { readEvent } from '../events';
 import { detectLang, LANG_LABEL, LANGS, makeT, saveLang, type Lang } from '../i18n';
-import type { EventDoc, MediaDoc } from '../types';
+import type { EventDoc } from '../types';
 import { Gallery } from '../components/Gallery';
-import { Lightbox } from '../components/Lightbox';
+import { Viewer } from '../components/Viewer';
 import { Header } from '../components/Header';
 import { ArchiveParts, type ArchiveCall, type ArchiveLabels, type ArchivePart, type ArchiveRequest } from '../components/ArchiveParts';
 import { FolderDownload, type FolderLook } from '../components/FolderDownload';
@@ -49,27 +50,10 @@ function readOwner(): { eventId: string; uid: string } | null {
   }
 }
 
+/** Sahip her zaman kaydeder; misafir ayarı onu bağlamaz. */
 async function loadEvent(eventId: string): Promise<EventDoc | null> {
-  const snap = await getDoc(doc(db, 'events', eventId));
-  if (!snap.exists()) return null;
-  const d = snap.data();
-  return {
-    id: snap.id,
-    code: String(d.code ?? ''),
-    name: String(d.name ?? ''),
-    date: (d.date as string | null) ?? null,
-    coverUri: (d.coverUri as string | null) ?? null,
-    mode: d.mode === 'private' ? 'private' : 'open',
-    joinPaused: d.joinPaused === true,
-    guestCanDownload: true, // sahip her zaman kaydeder
-    aiPeopleEnabled: d.aiPeopleEnabled === true,
-    hostId: String(d.hostId ?? ''),
-    activeGuestCount: Number(d.activeGuestCount ?? 0),
-    photoCount: Number(d.photoCount ?? 0),
-    videoCount: Number(d.videoCount ?? 0),
-    planId: String(d.planId ?? 'spark'),
-    uploadPolicy: d.uploadPolicy === 'host' ? 'host' : 'all',
-  };
+  const event = await readEvent(eventId);
+  return event && { ...event, guestCanDownload: true };
 }
 
 export function AlbumApp() {
@@ -85,11 +69,8 @@ export function AlbumApp() {
   const [pairing, setPairing] = useState(false);
   const [pairError, setPairError] = useState('');
   const [event, setEvent] = useState<EventDoc | null>(null);
-  const [media, setMedia] = useState<MediaDoc[]>([]);
-  const [next, setNext] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
-  const [lightbox, setLightbox] = useState<number | null>(null);
+  const pages = useAlbumPages(event?.id ?? null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const changeLang = (next: Lang) => {
     setLang(next);
@@ -105,12 +86,6 @@ export function AlbumApp() {
     setUid(ownerUid);
     setEvent(ev);
     setPhase('album');
-    setLoading(true);
-    const page = await listMediaPage(eventId, null).catch(() => ({ items: [], next: null }));
-    setMedia(page.items);
-    setNext(page.next);
-    setDone(page.next === null);
-    setLoading(false);
   }, []);
 
   // Açılış: bu tarayıcı daha önce sahip olduysa doğrudan albüm; ?code= varsa kod dolu.
@@ -154,16 +129,6 @@ export function AlbumApp() {
     } finally {
       setPairing(false);
     }
-  };
-
-  const loadMore = async () => {
-    if (!event || loading || done) return;
-    setLoading(true);
-    const page = await listMediaPage(event.id, next).catch(() => ({ items: [], next: null }));
-    setMedia((rows) => [...rows, ...page.items]);
-    setNext(page.next);
-    setDone(page.next === null);
-    setLoading(false);
   };
 
   // Arşiv bloğunun metinleri (bu sayfanın sözlüğünden; hata her durumda aynı cümle).
@@ -278,16 +243,26 @@ export function AlbumApp() {
           </a>
         )}
         <div style={{ marginTop: 14 }}>
-          <Gallery event={event} uid={uid} media={media} t={t} onOpen={setLightbox} />
-          {!done && (
-            <button className="btn ghost" style={{ marginTop: 12 }} disabled={loading} onClick={() => void loadMore()}>
-              {loading ? t('loading') : t('loadMore')}
+          <Gallery event={event} uid={uid} media={pages.items} t={t} onOpen={setOpenId} />
+          {(pages.state === 'failed' || (pages.items && pages.state !== 'done')) && (
+            <button className="btn ghost" style={{ marginTop: 12 }} disabled={pages.state === 'loading'} onClick={pages.more}>
+              {t(pages.state === 'loading' ? 'loading' : pages.state === 'failed' ? 'retry' : 'loadMore')}
             </button>
           )}
         </div>
       </div>
-      {lightbox !== null && (
-        <Lightbox event={event} media={media} index={lightbox} t={t} onClose={() => setLightbox(null)} onIndex={setLightbox} />
+      {openId !== null && pages.items && (
+        <Viewer
+          media={pages.items}
+          id={openId}
+          onShow={setOpenId}
+          onClose={() => setOpenId(null)}
+          eventName={event.name}
+          canSave
+          t={t}
+          total={pages.state === 'done' ? undefined : event.photoCount + event.videoCount}
+          onNearEnd={pages.more}
+        />
       )}
     </>
   );

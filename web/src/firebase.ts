@@ -1,5 +1,5 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { browserLocalPersistence, indexedDBLocalPersistence, initializeAuth, signInAnonymously } from 'firebase/auth';
 import { initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { backend } from './backend/active';
@@ -33,7 +33,10 @@ const app = initializeApp(backend.firebaseConfig);
 const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
 export const openFirestore = (a: FirebaseApp) => initializeFirestore(a, isSafari ? { experimentalForceLongPolling: true } : {});
 
-export const auth = getAuth(app);
+// getAuth DEĞİL: o, telefonda Google/Apple giriş penceresinin parçasını da indirir
+// (133 KB); misafir hiç öyle giriş yapmaz. Oturumun saklandığı yer getAuth ile aynı,
+// eski misafirin oturumu bulunur. Depolama kapalıysa oturum bellekte yaşar.
+export const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 export const db = openFirestore(app);
 export const storage = getStorage(app);
 backend.connect({ app, auth, db, storage });
@@ -77,7 +80,17 @@ export function authPhases(): Record<string, number> {
   return { ...phases };
 }
 
-export async function ensureAnon(): Promise<string> {
+/** Aynı anda iki çağrı İKİ anonim hesap açardı (sayfa açılışta oturumu ısıtıyor,
+ *  katılma da oturum istiyor): ikincisi ilkinin cevabını bekler. */
+let signingIn: Promise<string> | null = null;
+export function ensureAnon(): Promise<string> {
+  signingIn ??= provenSession().finally(() => {
+    signingIn = null;
+  });
+  return signingIn;
+}
+
+async function provenSession(): Promise<string> {
   const t0 = performance.now();
   // (1) OTURUMUN GERİ YÜKLENMESİNİ BEKLE. QR'dan gelen soğuk açılışta kalıcı
   // oturum henüz IndexedDB'den okunmamış olabilir; eski hâl o anda currentUser'ı
