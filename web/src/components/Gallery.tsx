@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EventDoc, MediaDoc } from '../types';
 import { IconCheck, IconHeart, IconPlay, IconStack } from './Brand';
 import { SaveMany } from './SaveMany';
@@ -16,6 +16,16 @@ interface Props {
   more?: boolean;
 }
 
+/** Bu kadarı inmeden ötekiler istenmez. */
+const FIRST = 15;
+
+/**
+ * IZGARA ASLI ÇEKMEZ (2026-08-24). Yüklemeler ~40 KB'lık bir ızgara karesi (`thumbUri`)
+ * taşır. ESKİ dokümanlarda bu alan YOK: fotoğraf asla düşer (hiçbir kare kaybolmaz),
+ * video ise boş yerde kalır; kazanç bir önizleme, kayıp onlarca megabayt olurdu.
+ */
+const gridSrc = (m: MediaDoc) => m.thumbUri || (m.kind === 'video' ? null : m.uri);
+
 /**
  * Kare ızgarası. Gizli modda listede zaten YALNIZ kendi karelerimiz var
  * (sorgu öyle kuruldu, çünkü kural başkasınınkini okutmuyor) — bu yüzden
@@ -24,6 +34,26 @@ interface Props {
 export function Gallery({ event, uid, media, t, onOpen, canSave = false, more = false }: Props) {
   // null: seçim kipinde değil.
   const [picked, setPicked] = useState<Set<string> | null>(null);
+
+  // YAVAŞ İNTERNETTE ÖNCE İLK EKRAN. Tarayıcı `lazy` karelerin de 50 kadarını birden
+  // istiyor; hat bölününce ekrandakiler 11 saniyede geliyordu (yavaş 4G, 11 Ara 2026).
+  const [rest, setRest] = useState(false);
+  const arrived = useRef(new Set<string>());
+  const waiting = media !== null && !rest;
+  useEffect(() => {
+    if (!waiting) return;
+    const go = () => setRest(true);
+    const timer = setTimeout(go, 6000);
+    window.addEventListener('scroll', go, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', go);
+    };
+  }, [waiting]);
+  const settle = (id: string) => {
+    arrived.current.add(id);
+    if (media?.slice(0, FIRST).every((m) => !gridSrc(m) || arrived.current.has(m.id))) setRest(true);
+  };
 
   if (media === null) {
     return (
@@ -67,7 +97,7 @@ export function Gallery({ event, uid, media, t, onOpen, canSave = false, more = 
         </div>
       )}
       <div className="grid">
-        {media.map((m) => (
+        {media.map((m, i) => (
           <button
             key={m.id}
             className={`tile${picked?.has(m.id) ? ' picked' : ''}`}
@@ -75,17 +105,8 @@ export function Gallery({ event, uid, media, t, onOpen, canSave = false, more = 
             aria-label={m.ownerName || t('photoAlt')}
             aria-pressed={picked ? picked.has(m.id) : undefined}
           >
-            {/* IZGARA ASLI ÇEKMEZ (2026-08-24).
-                Eskiden fotoğraf hücresi 2048px'lik aslın kendisini (~700 KB) indiriyordu
-                ve video hücresi `preload="metadata"` ile mp4'e uzanıyordu. Yeni yüklemeler
-                artık ~40 KB'lık bir ızgara karesi (`thumbUri`) taşıyor.
-                ESKİ dokümanlarda bu alan YOK: fotoğraf eskisi gibi asla düşer (hiçbir kare
-                kaybolmaz), video ise placeholder'da kalır — video için asla asla düşmüyoruz,
-                çünkü kazanç bir önizleme, kayıp onlarca megabayt. */}
-            {m.thumbUri ? (
-              <img src={m.thumbUri} alt="" loading="lazy" />
-            ) : m.kind === 'video' ? null : (
-              <img src={m.uri} alt="" loading="lazy" />
+            {gridSrc(m) && (rest || i < FIRST) && (
+              <img src={gridSrc(m)!} alt="" loading="lazy" onLoad={() => settle(m.id)} onError={() => settle(m.id)} />
             )}
             {m.kind === 'video' && (
               <span className="tile-video">
