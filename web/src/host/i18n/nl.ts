@@ -282,10 +282,10 @@ const nl: Dict = {
   'upload.countOf': 'van {cap} foto’s',
   'upload.countUnlimited': 'foto’s, geen limiet',
   'owner.title': 'Delen met het bruidspaar', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Geef het bruidspaar een eenmalige code. Op sharecam.app/album zien ze het hele album en downloaden ze alles – volle resolutie, in delen.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Geef het bruidspaar een eenmalige code. Op sharecam.app/album zien ze het hele album en downloaden ze alles in volle resolutie.',
   'owner.cta': 'Code voor het bruidspaar maken', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Nieuwe code', // app: ownerLink.newCode
-  'owner.expires': 'Verloopt over {time} · eenmalig', // app: ownerLink.expiresIn
+  'owner.expires': 'Geldig tot {date} · eenmalig',
   'owner.expired': 'Deze code is verlopen', // app: ownerLink.expired
   'owner.link': 'Albumlink',
   'owner.foot': 'Alleen het bruidspaar hoort deze code te krijgen – hij ontgrendelt de download van het hele album.', // app: ownerLink.footer
@@ -509,16 +509,16 @@ const nl: Dict = {
   'downloads.zipWorking': 'Inpakken…', // app: download.zipWorking
   'downloads.zipReady': 'ZIP downloaden ({n} items)',
   'downloads.displayTitle': 'Om te delen – 2048 px',
-  'downloads.displayBody': 'Het hele album in ZIP-delen van 500 foto’s, op maat voor schermen en social media.',
+  'downloads.displayBody': 'Het hele album, op maat voor schermen en social media.',
   'downloads.originalTitle': 'Originelen – volle resolutie',
-  'downloads.originalBody': 'De originelen precies zoals geüpload, in ZIP-delen van 150 foto’s.',
+  'downloads.originalBody': 'De originelen precies zoals geüpload.',
   'downloads.prepare': 'Download voorbereiden',
   'downloads.again': 'Opnieuw voorbereiden',
   'downloads.preparing': 'Deel {done} van {total} wordt voorbereid…',
   'downloads.part': 'Deel {n} van {of}',
   'downloads.items': '{n} foto’s',
   'downloads.download': 'Downloaden',
-  'downloads.validity': 'Het hele album in ZIP-delen – 2048px om te delen, originelen in volle resolutie om te bewaren. Links blijven 7 dagen geldig en kunnen opnieuw worden gemaakt.', // app: ownerLink.step3Body
+  'downloads.validity': 'ZIP-links blijven 7 dagen geldig en kunnen opnieuw worden gemaakt.',
   'downloads.refundedTitle': 'Downloads staan uit voor terugbetaalde evenementen',
   'downloads.refunded': 'De betaling voor dit evenement is terugbetaald, dus het album kan niet als ZIP worden geëxporteerd. Opnieuw een pakket kopen schakelt het weer in.', // app: download.zipRefunded
   'downloads.buyAgain': 'Pakketten bekijken',

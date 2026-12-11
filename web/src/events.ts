@@ -15,7 +15,8 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
-import { authPhases, db, ensureAnon, storage } from './firebase';
+import { backend } from './backend/active';
+import { auth, authPhases, db, ensureAnon, storage } from './firebase';
 import { keepsOriginals, ORIGINAL_TYPES, originalExt, videoMaxSeconds } from './mediaRules';
 import { errorCode, logError } from './errorLog';
 import type { EventDoc, MediaDoc, MediaKind } from './types';
@@ -136,17 +137,63 @@ export async function joinEvent(
     void logError('join.auth_failed', e, { ms: elapsed(), phases: authPhases() });
     return { result: 'error', uid: '', code: errorCode(e) };
   }
+  const afterAuth = elapsed();
+  // İLK KESİN CEVAP kazanır: olağan yol Firestore, susarsa sunucu (bkz. joinByServer).
+  const direct = joinByFirestore(event, name, uid).then((a) => ({ ...a, via: 'firestore' }));
+  let settled = false;
+  const settle = () => {
+    settled = true;
+  };
+  direct.then(settle, settle);
+  const backup = wait(BACKUP_AFTER_MS).then(async () => {
+    const result = settled ? null : await joinByServer(event.id, name);
+    return result ? { result, uid: auth.currentUser?.uid ?? uid, via: 'server' } : direct;
+  });
+  const { via, ...answer } = await Promise.race([direct, backup]);
+  reportIfSlow(answer.uid, afterAuth, elapsed(), via);
+  return answer;
+}
+
+/**
+ * SUSAN BAĞLANTININ YEDEĞİ (11 Ara 2026). Sahadaki 10 yavaş katılımın hepsinde oturum
+ * hazır, Firestore'un cevabı ~30 sn geç. Baş sebebi Safari (bkz. firebase.ts); mekânın
+ * ağında ölen bağlantıda da aynı olur. Aynı kaydı sunucu açar (functions/src/join.ts) —
+ * adresi farklı, yani tarayıcı yeni bağlantı kurar. Olağan yol arkada sürer; bağlantı
+ * dönünce aynı kaydı bir kez daha yazması zararsızdır.
+ */
+const BACKUP_AFTER_MS = 4000;
+async function joinByServer(eventId: string, name: string): Promise<JoinResult | null> {
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) return null;
+    const res = await fetch(backend.callableUrl('joinEvent'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ data: { eventId, name } }),
+    });
+    if (!res.ok) return null;
+    const result = ((await res.json()) as { result?: { result?: unknown } }).result?.result;
+    return result === 'ok' || result === 'banned' || result === 'paused' || result === 'full' ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function joinByFirestore(
+  event: EventDoc,
+  name: string,
+  signedInAs: string,
+): Promise<{ result: JoinResult; uid: string; code?: string }> {
+  let uid = signedInAs;
   const guestRef = () => doc(db, 'events', event.id, 'guests', uid);
   const write = () => setDoc(guestRef(), { uid, name, joinedAt: Date.now(), banned: false });
 
-  const afterAuth = elapsed();
   const existing = await getDoc(guestRef()).catch(() => null);
   if (existing?.exists()) {
     const data = existing.data();
     if (data.banned === true) return { result: 'banned', uid };
     // Ad güncellemesi katılımı bloke ETMEMELİ: düşerse misafir yine içeride.
     if (name && data.name !== name) await updateDoc(guestRef(), { name }).catch(() => undefined);
-    reportIfSlow(uid, afterAuth, elapsed());
     return { result: 'ok', uid };
   }
 
@@ -154,7 +201,6 @@ export async function joinEvent(
 
   try {
     await write();
-    reportIfSlow(uid, afterAuth, elapsed());
     return { result: 'ok', uid };
   } catch (first) {
     // Etkinlik dokümanı herkese açık okunur (kural: allow read: if true), yani
@@ -634,12 +680,14 @@ export async function uploadOne(
 
 /** Katılım EŞİĞİ AŞTIYSA kaydet — başarılı da olsa. Yavaşlık sessiz kalmamalı. */
 const SLOW_JOIN_MS = 6000;
-function reportIfSlow(uid: string, afterAuthMs: number, totalMs: number): void {
-  if (totalMs < SLOW_JOIN_MS) return;
+function reportIfSlow(uid: string, afterAuthMs: number, totalMs: number, via: string): void {
+  if (totalMs < SLOW_JOIN_MS && via !== 'server') return;
   void logError('join.slow', new Error(`join took ${totalMs}ms`), {
     uid,
     totalMs,
     afterAuthMs,
+    // Kaydı kim açtı: olağan yol mu, susan bağlantının yedeği mi.
+    via,
     // Faz kırılımı: asılan adım authStateReady mi (Safari/IndexedDB şüphesi),
     // token tazeleme mi, yoksa Firestore yazması mı — kanıt burada.
     phases: authPhases(),

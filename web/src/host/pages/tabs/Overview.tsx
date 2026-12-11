@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { HostEvent } from '../../lib/types';
 import { backend } from '../../../backend/active';
 import { callableError, fn } from '../../lib/data';
@@ -106,22 +106,15 @@ function WallCard({ event }: { event: HostEvent }) {
 }
 
 function OwnerCode({ event }: { event: HostEvent }) {
-  const [state, setState] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [state, setState] = useState<{ code: string; validUntil: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!state) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [state]);
   const create = async () => {
     setBusy(true);
     setErr('');
     try {
       const res = await fn.createOwnerCode({ eventId: event.id });
-      setState(res.data);
-      setNow(Date.now());
+      setState({ code: res.data.code, validUntil: res.data.validUntil ?? res.data.expiresAt });
     } catch (e) {
       void logError('host_owner_code', e, { eventId: event.id, code: callableError(e).code });
       setErr(t('owner.error'));
@@ -129,25 +122,22 @@ function OwnerCode({ event }: { event: HostEvent }) {
       setBusy(false);
     }
   };
-  const left = state ? Math.max(0, state.expiresAt - now) : 0;
-  const mmss = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`;
   return (
     <section className="panel" aria-labelledby="owner-h">
       <h2 id="owner-h" className="h3">{t('owner.title')}</h2>
       <p className="desc">{t('owner.body')}</p>
-      {state && left > 0 ? (
+      {state ? (
         <div className="stack" style={{ ['--gap' as string]: '10px', marginTop: 14 }}>
           <p className="code-big" data-owner-code>{state.code}</p>
-          <p className="tiny muted">{t('owner.expires', { time: mmss })}</p>
+          <p className="tiny muted">{t('owner.expires', { date: fmtDate(state.validUntil) })}</p>
           <CopyField value={backend.albumLink(state.code)} label={t('owner.link')} display={backend.albumLink(state.code).replace(/^https?:\/\//, '')} />
           <p className="tiny muted">{t('owner.foot')}</p>
         </div>
       ) : (
         <div className="btn-row" style={{ marginTop: 14 }}>
           <Button variant="ghost" size="sm" busy={busy} onClick={() => void create()}>
-            {state ? t('owner.newCode') : t('owner.cta')}
+            {t('owner.cta')}
           </Button>
-          {state && <span className="tiny muted">{t('owner.expired')}</span>}
         </div>
       )}
       {err && <p className="err" style={{ marginTop: 8 }}>{err}</p>}

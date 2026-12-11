@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { backend } from '../backend/active';
 
 // ALBUM ARCHIVE IN PARTS (plan §3.3 "Album archive", §3.5) — shared by the
@@ -133,16 +133,20 @@ export interface ArchiveLabels {
   retry: string;
 }
 
-/** The album page's archive block: 2048 px and originals, each with its parts. */
+/** The album page's archive block: 2048 px and originals, each with its parts.
+ *  `folder` (Chrome/Edge on a computer): the main button saves file by file into a
+ *  folder; the ZIP parts step back to a small button. */
 export function ArchiveParts({
   eventId,
   call,
   labels,
+  folder,
   onError,
 }: {
   eventId: string;
   call: ArchiveCall;
   labels: ArchiveLabels;
+  folder?: { asZip: string; button: (kind: ArchiveKind) => ReactNode };
   onError?: (kind: ArchiveKind, e: unknown) => void;
 }) {
   const { state, build } = useArchiveParts(eventId, call, onError);
@@ -157,9 +161,10 @@ export function ArchiveParts({
             <p className="muted" style={{ marginTop: 4 }}>
               {labels.sub(kind)}
             </p>
+            {folder?.button(kind)}
             {a.parts.length === 0 && !a.running && (
-              <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => void build(kind)} data-archive={kind}>
-                {labels.prepare}
+              <button className={folder ? 'chip' : 'btn ghost'} style={{ marginTop: 10 }} onClick={() => void build(kind)} data-archive={kind}>
+                {folder ? folder.asZip : labels.prepare}
               </button>
             )}
             {a.running && (

@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
+import type { AlbumList } from '../../components/folderJob';
 import { hostDb, hostFunctions, hostStorage } from '../../hostSession';
 import type { Guest, HostEvent, MediaItem, Mode, Report } from './types';
 
@@ -268,9 +269,10 @@ export const fn = {
   webCheckoutStart: call<Record<string, unknown>, unknown>('webCheckoutStart'),
   faceGateCheck: call<Record<string, never>, { allowed: boolean; reason: string }>('faceGateCheck'),
   faceHostDeclare: call<{ eventId: string; accepted: true; declTextVersion: string; lang: string }, { ok: boolean }>('faceHostDeclare'),
-  createOwnerCode: call<{ eventId: string }, { code: string; expiresAt: number }>('createOwnerCode'),
+  createOwnerCode: call<{ eventId: string }, { code: string; expiresAt: number; validUntil?: number }>('createOwnerCode'),
   createEventZip: call<{ eventId: string }, { url: string; count: number; cached: boolean }>('createEventZip', 540_000),
   createAlbumArchive: call<{ eventId: string; kind: 'display' | 'original'; part: number }, { url: string; part: number; parts: number; count: number; total: number }>('createAlbumArchive', 540_000),
+  listAlbumFiles: call<{ eventId: string; kind: 'display' | 'original' }, AlbumList>('listAlbumFiles', 180_000),
   deleteAccountAndData: call<Record<string, never>, { ok: boolean }>('deleteAccountAndData', 300_000),
   redeemUploadCode: call<{ code: string }, { token: string; eventId: string; hostId: string }>('redeemUploadCode'),
 };

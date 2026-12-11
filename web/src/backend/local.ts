@@ -76,5 +76,6 @@ export const backend: Backend = {
   // Server code builds download URLs with the production host (exportZip.ts,
   // archive.ts, derive.ts); the bytes live in the Storage emulator.
   mediaUrl: (url) => (url.startsWith(PROD_STORAGE) ? `http://${HOST}:${PORTS.storage}/${url.slice(PROD_STORAGE.length)}` : url),
+  callableUrl: (name) => `http://${HOST}:${PORTS.functions}/demo-sharecam/europe-west3/${name}`,
   badge: 'Local · demo-sharecam emulators',
 };

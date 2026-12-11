@@ -813,7 +813,7 @@ try {
     ok(await page.locator('.qr-note').count() === 1, 'face matching on: QR carries the notice line');
     await page.locator('#owner-h').locator('..').locator('button').click();
     await page.locator('[data-owner-code]').waitFor();
-    ok(/^[A-Z0-9]{6}$/.test((await page.locator('[data-owner-code]').innerText()).trim()), 'owner (couple) code created');
+    ok(/^[A-Z0-9]{8}$/.test((await page.locator('[data-owner-code]').innerText()).trim()), 'owner (couple) code created');
     await shot('pro-overview');
     await go('#/e/p2-pro1000-web/downloads');
     await page.locator('[data-archive="display"]').click();

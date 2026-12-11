@@ -282,10 +282,10 @@ const pt: Dict = {
   'upload.countOf': 'de {cap} fotos',
   'upload.countUnlimited': 'fotos, sem limite',
   'owner.title': 'Partilhar com o casal', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Dê ao casal um código de uso único. Em sharecam.app/album, veem o álbum completo e descarregam tudo — em resolução máxima, por partes.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Dê ao casal um código de uso único. Em sharecam.app/album, veem o álbum completo e descarregam tudo em resolução máxima.',
   'owner.cta': 'Criar um código para o casal', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Novo código', // app: ownerLink.newCode
-  'owner.expires': 'Expira em {time} · uso único', // app: ownerLink.expiresIn
+  'owner.expires': 'Válido até {date} · uso único',
   'owner.expired': 'Este código expirou', // app: ownerLink.expired
   'owner.link': 'Link do álbum',
   'owner.foot': 'Só o casal deve receber este código: permite descarregar o álbum completo.', // app: ownerLink.footer
@@ -509,16 +509,16 @@ const pt: Dict = {
   'downloads.zipWorking': 'A comprimir…', // app: download.zipWorking
   'downloads.zipReady': 'Descarregar ZIP ({n} itens)',
   'downloads.displayTitle': 'Para partilhar — 2048 px',
-  'downloads.displayBody': 'O álbum completo em partes ZIP de 500 fotos, com tamanho para ecrãs e redes sociais.',
+  'downloads.displayBody': 'O álbum completo, com tamanho para ecrãs e redes sociais.',
   'downloads.originalTitle': 'Originais — resolução máxima',
-  'downloads.originalBody': 'Os originais exatamente como foram enviados, em partes ZIP de 150 fotos.',
+  'downloads.originalBody': 'Os originais exatamente como foram enviados.',
   'downloads.prepare': 'Preparar para descarregar',
   'downloads.again': 'Preparar de novo',
   'downloads.preparing': 'A preparar a parte {done} de {total}…',
   'downloads.part': 'Parte {n} de {of}',
   'downloads.items': '{n} fotos',
   'downloads.download': 'Descarregar',
-  'downloads.validity': 'Álbum completo em partes ZIP: 2048px para partilhar, originais em resolução máxima para guardar. Os links duram 7 dias e podem ser regenerados.', // app: ownerLink.step3Body
+  'downloads.validity': 'Os links ZIP duram 7 dias e podem ser preparados de novo.',
   'downloads.refundedTitle': 'Descarregamentos desativados em eventos reembolsados',
   'downloads.refunded': 'O pagamento deste evento foi reembolsado, por isso o álbum não pode ser exportado como ZIP. Comprar um pacote novamente reativa a opção.', // app: download.zipRefunded
   'downloads.buyAgain': 'Ver pacotes',

@@ -26,5 +26,6 @@ export const backend: Backend = {
   wallLink: (code) => `${SITE}/wall/?code=${encodeURIComponent(code)}`,
   albumLink: (code) => (code ? `${SITE}/album?code=${encodeURIComponent(code)}` : `${SITE}/album`),
   mediaUrl: (url) => url,
+  callableUrl: (name) => `https://europe-west3-sharecam-1997boz.cloudfunctions.net/${name}`,
   badge: null,
 };

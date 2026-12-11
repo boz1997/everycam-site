@@ -283,10 +283,10 @@ const pl: Dict = {
   'upload.countOf': 'z {cap} zdjęć',
   'upload.countUnlimited': '— zdjęcia bez limitu',
   'owner.title': 'Udostępnij parze', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Daj parze jednorazowy kod. Na sharecam.app/album zobaczą cały album i pobiorą wszystko — w pełnej rozdzielczości, w częściach.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Daj parze jednorazowy kod. Na sharecam.app/album zobaczą cały album i pobiorą wszystko w pełnej rozdzielczości.',
   'owner.cta': 'Utwórz kod dla pary', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Nowy kod', // app: ownerLink.newCode
-  'owner.expires': 'Wygasa za {time} · jednorazowy', // app: ownerLink.expiresIn
+  'owner.expires': 'Ważny do {date} · jednorazowy',
   'owner.expired': 'Ten kod wygasł', // app: ownerLink.expired
   'owner.link': 'Link do albumu',
   'owner.foot': 'Ten kod powinna dostać tylko para — odblokowuje pobranie całego albumu.', // app: ownerLink.footer
@@ -510,16 +510,16 @@ const pl: Dict = {
   'downloads.zipWorking': 'Pakowanie…', // app: download.zipWorking
   'downloads.zipReady': 'Pobierz ZIP (pozycje: {n})',
   'downloads.displayTitle': 'Do udostępniania — 2048 px',
-  'downloads.displayBody': 'Cały album w częściach ZIP po 500 zdjęć, w rozmiarze na ekrany i media społecznościowe.',
+  'downloads.displayBody': 'Cały album, w rozmiarze na ekrany i media społecznościowe.',
   'downloads.originalTitle': 'Oryginały — pełna rozdzielczość',
-  'downloads.originalBody': 'Oryginały dokładnie tak, jak je przesłano, w częściach ZIP po 150 zdjęć.',
+  'downloads.originalBody': 'Oryginały dokładnie tak, jak je przesłano.',
   'downloads.prepare': 'Przygotuj pobieranie',
   'downloads.again': 'Przygotuj ponownie',
   'downloads.preparing': 'Przygotowywanie części {done} z {total}…',
   'downloads.part': 'Część {n} z {of}',
   'downloads.items': '{n} zdj.',
   'downloads.download': 'Pobierz',
-  'downloads.validity': 'Cały album w częściach ZIP — 2048 px do udostępniania, oryginały w pełnej rozdzielczości do przechowywania. Linki ważne 7 dni, można je odnowić.', // app: ownerLink.step3Body
+  'downloads.validity': 'Linki ZIP są ważne 7 dni i można je przygotować ponownie.',
   'downloads.refundedTitle': 'Pobieranie jest wyłączone dla wydarzeń ze zwrotem płatności',
   'downloads.refunded': 'Płatność za to wydarzenie została zwrócona, więc albumu nie można wyeksportować jako ZIP. Ponowny zakup pakietu przywraca tę opcję.', // app: download.zipRefunded
   'downloads.buyAgain': 'Zobacz pakiety',

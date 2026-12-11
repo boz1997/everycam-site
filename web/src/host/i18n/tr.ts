@@ -281,10 +281,10 @@ const tr: Dict = {
   'upload.countOf': '/ {cap} fotoğraf',
   'upload.countUnlimited': 'fotoğraf, sınır yok',
   'owner.title': 'Çiftle paylaş', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Çifte tek kullanımlık bir kod ver. Çift, sharecam.app/album adresinde tüm albümü görür ve hepsini indirir — tam çözünürlükte, parçalar hâlinde.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Çifte tek kullanımlık bir kod ver. Çift, sharecam.app/album adresinde tüm albümü görür ve hepsini tam çözünürlükte indirir.',
   'owner.cta': 'Çift için kod oluştur', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Yeni kod', // app: ownerLink.newCode
-  'owner.expires': '{time} içinde geçersiz olur · tek kullanımlık', // app: ownerLink.expiresIn
+  'owner.expires': '{date} tarihine kadar geçerli · tek kullanımlık',
   'owner.expired': 'Bu kodun süresi doldu', // app: ownerLink.expired
   'owner.link': 'Albüm linki',
   'owner.foot': 'Bu kodu yalnız çift almalı — tam albümü indirmeye açar.', // app: ownerLink.footer
@@ -508,16 +508,16 @@ const tr: Dict = {
   'downloads.zipWorking': 'Hazırlanıyor…', // app: download.zipWorking
   'downloads.zipReady': 'ZIP indir ({n} öğe)',
   'downloads.displayTitle': 'Paylaşım için — 2048 px',
-  'downloads.displayBody': 'Tüm albüm, 500 fotoğraflık ZIP parçaları hâlinde; ekranlar ve sosyal medya için boyutlandırılmış.',
+  'downloads.displayBody': 'Tüm albüm, ekranlar ve sosyal medya için boyutlandırılmış.',
   'downloads.originalTitle': 'Orijinaller — tam çözünürlük',
-  'downloads.originalBody': 'Orijinaller tam yüklendiği gibi, 150 fotoğraflık ZIP parçaları hâlinde.',
+  'downloads.originalBody': 'Orijinaller, tam yüklendiği gibi.',
   'downloads.prepare': 'İndirmeyi hazırla',
   'downloads.again': 'Yeniden hazırla',
   'downloads.preparing': 'Hazırlanıyor… {done}/{total} parça hazır',
   'downloads.part': 'Parça {n} / {of}',
   'downloads.items': '{n} fotoğraf',
   'downloads.download': 'İndir',
-  'downloads.validity': 'Tam albüm parçalı ZIP olarak — paylaşmak için 2048px, saklamak için tam çözünürlüklü orijinaller. Linkler 7 gün geçerli, yeniden üretilebilir.', // app: ownerLink.step3Body
+  'downloads.validity': 'ZIP linkleri 7 gün geçerli, yeniden hazırlanabilir.',
   'downloads.refundedTitle': 'İade edilen etkinliklerde indirme kapalı',
   'downloads.refunded': 'Bu etkinliğin ödemesi iade edildiği için albüm ZIP olarak dışa aktarılamıyor. Yeniden paket alınırsa açılır.', // app: download.zipRefunded
   'downloads.buyAgain': 'Paketleri gör',

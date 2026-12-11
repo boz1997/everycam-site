@@ -90,6 +90,9 @@ export interface Backend {
   albumLink(code?: string): string;
   /** A Storage download URL as this environment can fetch it. */
   mediaUrl(url: string): string;
+  /** A callable function's address, for a page that calls it without the functions
+   *  SDK (the guest page: events.ts joinByServer). */
+  callableUrl(name: string): string;
   /** A small always-visible label, or null (production). */
   badge: string | null;
 }

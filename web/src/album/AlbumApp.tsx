@@ -3,10 +3,10 @@
 // Fotoğrafçı (host) uygulamada tek kullanımlık "sahip kodu" üretir, çifte verir.
 // Çift burada kodu girer → bu tarayıcının ANONİM oturumu etkinlikte `role:'owner'`
 // misafir olur (functions/src/ownerAccess.ts; custom token yok, host değil).
-// Sahip: tam albümü sayfalı görür, tek tek kaydeder ve HEPSİNİ parçalı ZIP olarak
-// indirir — 2048px (paylaşım) ve orijinal (tam çözünürlük). Parçalar sunucuda
-// sırayla üretilir (createAlbumArchive), hazır olanlar listelenir; linkler 7 gün
-// (ortak bileşen: components/ArchiveParts.tsx, plan §3.3/§3.5).
+// Sahip: tam albümü sayfalı görür, tek tek kaydeder ve HEPSİNİ indirir — 2048px
+// (paylaşım) ve orijinal (tam çözünürlük). Bilgisayarda Chrome/Edge: seçilen klasöre
+// dosya dosya (components/FolderDownload.tsx). Öteki tarayıcılar: sunucuda sırayla
+// üretilen ZIP parçaları, linkler 7 gün (components/ArchiveParts.tsx, plan §3.3/§3.5).
 //
 // OTURUM (plan D2, 24 Eyl 2026): DEĞİŞMEDİ — varsayılan (misafir) uygulamanın
 // anonim oturumu, sahip rolü. Etkinlik sahibinin 'host' oturumu (panel /join/host,
@@ -23,12 +23,22 @@ import { Gallery } from '../components/Gallery';
 import { Lightbox } from '../components/Lightbox';
 import { Header } from '../components/Header';
 import { ArchiveParts, type ArchiveCall, type ArchiveLabels, type ArchivePart, type ArchiveRequest } from '../components/ArchiveParts';
+import { FolderDownload, type FolderLook } from '../components/FolderDownload';
+import { canSaveToFolder, type ListCall } from '../components/folderJob';
+import { folderText } from '../components/folderText';
+import { logError } from '../errorLog';
 
 const OWNER_KEY = 'sharecam.ownerEvent'; // { eventId, uid } — hızlı devam
 
 // Tek parça üretimi uzun sürebilir (büyük albümde dakikalar): sunucu 540 sn.
 const archiveCall: ArchiveCall = (req) =>
   httpsCallable<ArchiveRequest, ArchivePart & { total: number }>(getFunctions(db.app, 'europe-west3'), 'createAlbumArchive', { timeout: 540_000 })(req);
+
+const listCall: ListCall = (req) => httpsCallable<typeof req, Awaited<ReturnType<ListCall>>['data']>(getFunctions(db.app, 'europe-west3'), 'listAlbumFiles', { timeout: 180_000 })(req);
+const FOLDER_LOOK: FolderLook = { primary: 'btn', quiet: 'chip', note: 'muted', bar: 'bar' };
+/** Kod 8 hane (7 gün yaşar); 6 hane eski sunucunun 10 dakikalık kodu. */
+const cleanCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const isFullCode = (c: string) => c.length === 6 || c.length === 8;
 
 function readOwner(): { eventId: string; uid: string } | null {
   try {
@@ -123,8 +133,8 @@ export function AlbumApp() {
   }, [enter]);
 
   const pair = async () => {
-    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    if (clean.length !== 6) return;
+    const clean = cleanCode(code);
+    if (!isFullCode(clean)) return;
     setPairing(true);
     setPairError('');
     try {
@@ -172,6 +182,8 @@ export function AlbumApp() {
     [t],
   );
 
+  const toFolder = canSaveToFolder();
+
   // Ortak üst bar: marka + dil; panele bağlantı YOK (D20).
   const header = (
     <Header lang={lang} langs={LANGS} langLabel={(l) => LANG_LABEL[l]} onLang={changeLang} languageName={t('langLabel')} />
@@ -201,8 +213,8 @@ export function AlbumApp() {
           className="field"
           style={{ textAlign: 'center', letterSpacing: 6, fontSize: 24, textTransform: 'uppercase' }}
           value={code}
-          maxLength={6}
-          placeholder="ABC123"
+          maxLength={8}
+          placeholder="ABCD2345"
           autoComplete="one-time-code"
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           onKeyDown={(e) => e.key === 'Enter' && void pair()}
@@ -212,7 +224,7 @@ export function AlbumApp() {
             {pairError}
           </p>
         )}
-        <button className="btn" style={{ marginTop: 12 }} disabled={pairing || code.replace(/[^A-Z0-9]/g, '').length !== 6} onClick={() => void pair()}>
+        <button className="btn" style={{ marginTop: 12 }} disabled={pairing || !isFullCode(cleanCode(code))} onClick={() => void pair()}>
           {pairing ? t('upPairing') : t('alPairCta')}
         </button>
         <p className="muted" style={{ marginTop: 14, fontSize: 12.5 }}>
@@ -237,8 +249,27 @@ export function AlbumApp() {
       <div className="wrap">
         <div className="card" style={{ maxWidth: 'none' }}>
           <strong style={{ fontFamily: 'var(--serif)', fontSize: 20 }}>{t('alDownloadAll')}</strong>
-          <p className="muted" style={{ marginTop: 4 }}>{t('alDownloadIntro')}</p>
-          <ArchiveParts eventId={event.id} call={archiveCall} labels={archiveLabels} />
+          {!toFolder && <p className="muted" style={{ marginTop: 4 }}>{t('alDownloadIntro')}</p>}
+          <ArchiveParts
+            eventId={event.id}
+            call={archiveCall}
+            labels={archiveLabels}
+            folder={toFolder ? {
+              asZip: folderText(lang).asZip,
+              button: (kind) => (
+                <FolderDownload
+                  eventId={event.id}
+                  kind={kind}
+                  lang={lang}
+                  list={listCall}
+                  look={FOLDER_LOOK}
+                  serverError={() => t('alZipError')}
+                  onError={(k, e) => void logError('album.folder', e, { eventId: event.id, kind: k })}
+                />
+              ),
+            } : undefined}
+          />
+          {!toFolder && <p className="muted" style={{ marginTop: 12 }} data-use-chrome>{folderText(lang).useChrome}</p>}
         </div>
         {event.aiPeopleEnabled && (
           <a className="facecta" style={{ marginTop: 14 }} href={`../../face/?code=${encodeURIComponent(event.code)}`}>

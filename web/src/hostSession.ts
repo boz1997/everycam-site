@@ -1,10 +1,9 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, signOut } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
 import { backend } from './backend/active';
-import { auth as guestAuth } from './firebase';
+import { auth as guestAuth, openFirestore } from './firebase';
 
 // ETKİNLİK SAHİBİNİN OTURUMU — isimli Firebase uygulaması 'host' (plan D2).
 //
@@ -29,7 +28,7 @@ export const HOST_APP_NAME = 'host';
 
 export const hostApp = getApps().find((a) => a.name === HOST_APP_NAME) ?? initializeApp(backend.firebaseConfig, HOST_APP_NAME);
 export const hostAuth = getAuth(hostApp);
-export const hostDb = getFirestore(hostApp);
+export const hostDb = openFirestore(hostApp);
 export const hostStorage = getStorage(hostApp);
 /** Callables of the host session (every Sharecam function runs in europe-west3). */
 export const hostFunctions = getFunctions(hostApp, 'europe-west3');

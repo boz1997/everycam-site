@@ -77,7 +77,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js';
-import { getFirestore, collection, query, where, limit, getDocs }
+import { initializeFirestore, collection, query, where, limit, getDocs }
   from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js';
 import { getFunctions, httpsCallable }
   from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-functions.js';
@@ -102,7 +102,9 @@ const app = initializeApp({
   appId: '1:299822660999:ios:7bedf621b740f80d846722',
 });
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Safari küçük cevabı 30 sn tamponda tutuyor; uzun yoklamada takılmıyor (bkz. web/src/firebase.ts).
+const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
+const db = initializeFirestore(app, isSafari ? { experimentalForceLongPolling: true } : {});
 // BÖLGE functions/src/index.ts ile AYNI olmak ZORUNDA; ayrışırsa callable'lar
 // 404 döner ve hata "özellik yok" gibi görünür.
 const fns = getFunctions(app, 'europe-west3');

@@ -286,10 +286,10 @@ export const en = {
   'upload.countOf': 'of {cap} photos',
   'upload.countUnlimited': 'photos, no limit',
   'owner.title': 'Share with the couple', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Give the couple a one-time code. On sharecam.app/album they see the whole album and download everything — full resolution, in parts.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Give the couple a one-time code. On sharecam.app/album they see the whole album and download everything in full resolution.',
   'owner.cta': 'Create a code for the couple', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'New code', // app: ownerLink.newCode
-  'owner.expires': 'Expires in {time} · single use', // app: ownerLink.expiresIn
+  'owner.expires': 'Valid until {date} · single use',
   'owner.expired': 'This code has expired', // app: ownerLink.expired
   'owner.link': 'Album link',
   'owner.foot': 'Only the couple should get this code — it unlocks the full album for download.', // app: ownerLink.footer
@@ -513,16 +513,16 @@ export const en = {
   'downloads.zipWorking': 'Zipping…', // app: download.zipWorking
   'downloads.zipReady': 'Download ZIP ({n} items)',
   'downloads.displayTitle': 'For sharing — 2048 px',
-  'downloads.displayBody': 'The whole album in ZIP parts of 500 photos, sized for screens and social.',
+  'downloads.displayBody': 'The whole album, sized for screens and social.',
   'downloads.originalTitle': 'Originals — full resolution',
-  'downloads.originalBody': 'The originals exactly as uploaded, in ZIP parts of 150 photos.',
+  'downloads.originalBody': 'The originals exactly as uploaded.',
   'downloads.prepare': 'Prepare download',
   'downloads.again': 'Prepare again',
   'downloads.preparing': 'Preparing part {done} of {total}…',
   'downloads.part': 'Part {n} of {of}',
   'downloads.items': '{n} photos',
   'downloads.download': 'Download',
-  'downloads.validity': 'Full album as ZIP parts — 2048px for sharing, originals at full resolution for keeping. Links stay valid for 7 days and can be regenerated.', // app: ownerLink.step3Body
+  'downloads.validity': 'ZIP links stay valid for 7 days and can be prepared again.',
   'downloads.refundedTitle': 'Downloads are off for refunded events',
   'downloads.refunded': 'The payment for this event was refunded, so the album can’t be exported as a ZIP. Buying a package again re-enables it.', // app: download.zipRefunded
   'downloads.buyAgain': 'See packages',

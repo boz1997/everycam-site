@@ -282,10 +282,10 @@ const fr: Dict = {
   'upload.countOf': 'sur {cap} photos',
   'upload.countUnlimited': 'photos, sans limite',
   'owner.title': 'Partager avec les mariés', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Donnez aux mariés un code à usage unique. Sur sharecam.app/album, ils voient tout l’album et peuvent tout télécharger, en pleine résolution et en plusieurs parties.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Donnez aux mariés un code à usage unique. Sur sharecam.app/album, ils voient tout l’album et peuvent tout télécharger en pleine résolution.',
   'owner.cta': 'Créer un code pour les mariés', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Nouveau code', // app: ownerLink.newCode
-  'owner.expires': 'Expire dans {time} · usage unique', // app: ownerLink.expiresIn
+  'owner.expires': 'Valable jusqu’au {date} · usage unique',
   'owner.expired': 'Ce code a expiré', // app: ownerLink.expired
   'owner.link': 'Lien de l’album',
   'owner.foot': 'Seuls les mariés doivent recevoir ce code : il débloque le téléchargement de l’album complet.', // app: ownerLink.footer
@@ -509,16 +509,16 @@ const fr: Dict = {
   'downloads.zipWorking': 'Compression…', // app: download.zipWorking
   'downloads.zipReady': 'Télécharger le ZIP ({n} éléments)',
   'downloads.displayTitle': 'Pour partager — 2048 px',
-  'downloads.displayBody': 'Tout l’album en fichiers ZIP de 500 photos, dimensionnés pour les écrans et les réseaux.',
+  'downloads.displayBody': 'Tout l’album, aux dimensions des écrans et des réseaux.',
   'downloads.originalTitle': 'Originaux — pleine résolution',
-  'downloads.originalBody': 'Les originaux tels qu’ils ont été importés, en fichiers ZIP de 150 photos.',
+  'downloads.originalBody': 'Les originaux tels qu’ils ont été importés.',
   'downloads.prepare': 'Préparer le téléchargement',
   'downloads.again': 'Préparer à nouveau',
   'downloads.preparing': 'Préparation de la partie {done} sur {total}…',
   'downloads.part': 'Partie {n} sur {of}',
   'downloads.items': '{n} photos',
   'downloads.download': 'Télécharger',
-  'downloads.validity': 'Album complet en plusieurs fichiers ZIP : 2048 px pour partager, originaux en pleine résolution pour conserver. Les liens restent valides 7 jours et peuvent être régénérés.', // app: ownerLink.step3Body
+  'downloads.validity': 'Les liens ZIP restent valides 7 jours et peuvent être régénérés.',
   'downloads.refundedTitle': 'Téléchargements désactivés pour les événements remboursés',
   'downloads.refunded': 'Le paiement de cet événement a été remboursé ; l’album ne peut donc pas être exporté en ZIP. Rachetez une formule pour réactiver l’export.', // app: download.zipRefunded
   'downloads.buyAgain': 'Voir les formules',

@@ -4,14 +4,21 @@ import { backend } from '../../../backend/active';
 import { callableError, fn } from '../../lib/data';
 import { logError } from '../../lib/errorLog';
 import { deletionAt, flagsOf, plan } from '../../lib/plans';
-import { fmtDate, fmtNumber, t } from '../../i18n';
+import { fmtDate, fmtNumber, getLang, t } from '../../i18n';
 import { Button, IconDownload, Notice } from '../../components/ui';
+import { FolderDownload, type FolderLook } from '../../../components/FolderDownload';
+import { canSaveToFolder } from '../../../components/folderJob';
+import { folderText } from '../../../components/folderText';
 
 // Downloads (plan §3.2 / §3.3). Consumer events: the whole album as one ZIP
-// (createEventZip — refused for refunded events). Photographer events: the album
-// archive in parts, 2048 px and originals (createAlbumArchive, links valid 7 days;
-// the same UI as the couple's album page, AlbumApp.tsx — WP-E may extract both
-// into a shared component).
+// (createEventZip — refused for refunded events). Photographer events, 2048 px and
+// originals: file by file into a folder on Chrome/Edge (FolderDownload, shared with
+// the couple's album page), ZIP parts everywhere else (createAlbumArchive, links
+// valid 7 days).
+
+const FOLDER_LOOK: FolderLook = { primary: 'btn sm', quiet: 'btn sm line', note: 'small muted', bar: 'meter' };
+const archiveError = (message: string) =>
+  /refunded/.test(message) ? t('downloads.refunded') : /Nothing to export/i.test(message) ? t('downloads.nothing') : t('downloads.failed');
 
 type Kind = 'display' | 'original';
 interface Part { part: number; parts: number; url: string; count: number }
@@ -19,6 +26,8 @@ interface ArchiveState { running: boolean; parts: Part[]; total: number; error: 
 const EMPTY: ArchiveState = { running: false, parts: [], total: 0, error: '' };
 
 function Archive({ event }: { event: HostEvent }) {
+  const toFolder = canSaveToFolder();
+  const texts = folderText(getLang());
   const [state, setState] = useState<Record<Kind, ArchiveState>>({ display: EMPTY, original: EMPTY });
   const build = async (kind: Kind) => {
     setState((s) => ({ ...s, [kind]: { running: true, parts: [], total: 0, error: '' } }));
@@ -36,7 +45,7 @@ function Archive({ event }: { event: HostEvent }) {
     } catch (e) {
       const { message } = callableError(e);
       void logError('host_archive', e, { eventId: event.id, kind });
-      setState((s) => ({ ...s, [kind]: { ...s[kind], running: false, error: /refunded/.test(message) ? t('downloads.refunded') : /Nothing to export/i.test(message) ? t('downloads.nothing') : t('downloads.failed') } }));
+      setState((s) => ({ ...s, [kind]: { ...s[kind], running: false, error: archiveError(message) } }));
     }
   };
   const block = (kind: Kind, title: string, body: string) => {
@@ -45,9 +54,20 @@ function Archive({ event }: { event: HostEvent }) {
       <section className="panel" aria-labelledby={`arc-${kind}`}>
         <h2 id={`arc-${kind}`} className="h3">{title}</h2>
         <p className="desc">{body}</p>
+        {toFolder && (
+          <FolderDownload
+            eventId={event.id}
+            kind={kind}
+            lang={getLang()}
+            list={fn.listAlbumFiles}
+            look={FOLDER_LOOK}
+            serverError={archiveError}
+            onError={(k, e) => void logError('host_folder', e, { eventId: event.id, kind: k })}
+          />
+        )}
         <div className="btn-row" style={{ marginTop: 14 }}>
-          <Button variant={s.parts.length ? 'line' : kind === 'display' ? 'primary' : 'ghost'} size="sm" icon={s.parts.length ? undefined : <IconDownload />} busy={s.running} onClick={() => void build(kind)} data-archive={kind}>
-            {s.parts.length && !s.running ? t('downloads.again') : t('downloads.prepare')}
+          <Button variant={s.parts.length || toFolder ? 'line' : kind === 'display' ? 'primary' : 'ghost'} size="sm" icon={s.parts.length || toFolder ? undefined : <IconDownload />} busy={s.running} onClick={() => void build(kind)} data-archive={kind}>
+            {s.parts.length && !s.running ? t('downloads.again') : toFolder ? texts.asZip : t('downloads.prepare')}
           </Button>
           {s.running && <span className="small muted">{t('downloads.preparing', { done: s.parts.length, total: s.parts[0]?.parts ?? '…' })}</span>}
         </div>
@@ -69,7 +89,10 @@ function Archive({ event }: { event: HostEvent }) {
     <>
       {block('display', t('downloads.displayTitle'), t('downloads.displayBody'))}
       {block('original', t('downloads.originalTitle'), t('downloads.originalBody'))}
-      <p className="footnote">{t('downloads.validity')}</p>
+      <p className="footnote">
+        {t('downloads.validity')}
+        {!toFolder && <> {texts.useChrome}</>}
+      </p>
     </>
   );
 }

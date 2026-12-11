@@ -1,6 +1,6 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { backend } from './backend/active';
 
@@ -22,8 +22,19 @@ import { backend } from './backend/active';
 // doğru seçim.
 const app = initializeApp(backend.firebaseConfig);
 
+/**
+ * SAFARI'DE 30 SANİYELİK SESSİZLİK (11 Ara 2026). Safari akışla gelen küçük cevabı
+ * tamponda tutuyor; sayfa onu ancak sunucu bağlantıyı kapatınca, 30 sn sonra görüyor.
+ * Ağ iyiyken de oluyor: iOS 27'de 12 açılışın 5'inde misafir "Albüme katılıyorsun"da
+ * bekledi (eylülden beri sahada bildirilen, yeniden üretilemeyen yavaşlık buydu). Uzun
+ * yoklamada cevap bitmiş gelir, tampona takılmaz: 14 açılışın 14'ü 0,3 sn'nin altında.
+ * iPhone'daki her tarayıcı (Chrome, Instagram…) aynı motor. `wall` ve `face` de böyle açar.
+ */
+const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
+export const openFirestore = (a: FirebaseApp) => initializeFirestore(a, isSafari ? { experimentalForceLongPolling: true } : {});
+
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const db = openFirestore(app);
 export const storage = getStorage(app);
 backend.connect({ app, auth, db, storage });
 

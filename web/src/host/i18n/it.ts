@@ -282,10 +282,10 @@ const it: Dict = {
   'upload.countOf': 'su {cap} foto',
   'upload.countUnlimited': 'foto, nessun limite',
   'owner.title': 'Condividi con la coppia', // app: hostEvent.shareOwnerTitle
-  'owner.body': 'Dai alla coppia un codice monouso. Su sharecam.app/album vedono l’intero album e scaricano tutto, a piena risoluzione e in più parti.', // app: hostEvent.shareOwnerBody
+  'owner.body': 'Dai alla coppia un codice monouso. Su sharecam.app/album vedono l’intero album e scaricano tutto a piena risoluzione.',
   'owner.cta': 'Crea un codice per la coppia', // app: hostEvent.shareOwnerCta
   'owner.newCode': 'Nuovo codice', // app: ownerLink.newCode
-  'owner.expires': 'Scade tra {time} · monouso', // app: ownerLink.expiresIn
+  'owner.expires': 'Valido fino al {date} · monouso',
   'owner.expired': 'Questo codice è scaduto', // app: ownerLink.expired
   'owner.link': 'Link dell’album',
   'owner.foot': 'Solo la coppia dovrebbe ricevere questo codice: sblocca il download dell’intero album.', // app: ownerLink.footer
@@ -509,16 +509,16 @@ const it: Dict = {
   'downloads.zipWorking': 'Compressione…', // app: download.zipWorking
   'downloads.zipReady': 'Scarica ZIP ({n} elementi)',
   'downloads.displayTitle': 'Per condividere — 2048 px',
-  'downloads.displayBody': 'L’intero album in parti ZIP da 500 foto, dimensionate per schermi e social.',
+  'downloads.displayBody': 'L’intero album, nelle dimensioni giuste per schermi e social.',
   'downloads.originalTitle': 'Originali — piena risoluzione',
-  'downloads.originalBody': 'Gli originali esattamente come caricati, in parti ZIP da 150 foto.',
+  'downloads.originalBody': 'Gli originali esattamente come caricati.',
   'downloads.prepare': 'Prepara il download',
   'downloads.again': 'Prepara di nuovo',
   'downloads.preparing': 'Preparazione della parte {done} di {total}…',
   'downloads.part': 'Parte {n} di {of}',
   'downloads.items': '{n} foto',
   'downloads.download': 'Scarica',
-  'downloads.validity': 'Album completo in parti ZIP: 2048px per condividere, originali a piena risoluzione per conservare. I link valgono 7 giorni e si possono rigenerare.', // app: ownerLink.step3Body
+  'downloads.validity': 'I link ZIP valgono 7 giorni e si possono rigenerare.',
   'downloads.refundedTitle': 'Download disattivati per gli eventi rimborsati',
   'downloads.refunded': 'Il pagamento di questo evento è stato rimborsato, quindi l’album non può essere esportato come ZIP. Se acquisti di nuovo un pacchetto, l’esportazione torna disponibile.', // app: download.zipRefunded
   'downloads.buyAgain': 'Vedi i pacchetti',

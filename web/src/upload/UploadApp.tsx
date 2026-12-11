@@ -5,6 +5,11 @@
 // kanaldan Storage'a; sunucu 2048px kopya + thumb üretip galeriye düşürür. Sayfa
 // medya dokümanı yazmaz, kural gevşetilmedi.
 //
+// "BİTTİ" = GALERİDE (11 Ara 2026). Baytların gitmesi yetmez: satır, sunucu kareyi
+// galeriye koyana kadar "hazırlanıyor"da bekler (watchGallery); koyamadıysa sebebi
+// yazılır. Ağ koparsa satır kendiliğinden yeniden denenir, paket dolduysa bayt hiç
+// gönderilmez, sayfa kapalıyken eklenemeyenler bir dahaki açılışta listelenir.
+//
 // OTURUM (plan D2, §3.5 — 24 Eyl 2026): etkinlik sahibi İSİMLİ 'host' Firebase
 // uygulamasında oturum açar (src/hostSession.ts) — panel (/join/host) ile AYNI
 // oturum. Panelde giriş yapmış biri buraya eşleştirmesiz gelir (panel "Upload
@@ -18,13 +23,13 @@
 // paylaştığı sayfalarda satış yok); "+ Yeni etkinlik" yalnız App Store'a gider.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { onAuthStateChanged, signInWithCustomToken, signOut } from 'firebase/auth';
-import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { guestFunctions, hostAuth, hostDb, migrateLegacyHostSession } from '../hostSession';
 import { detectLang, LANG_LABEL, LANGS, makeT, saveLang, type Lang } from '../i18n';
 import { asMedia, collectDrop, hasFiles } from '../intake';
 import { fileSeed } from '../events';
-import { originalVerdict, uploadOriginal, uploadVideo, VideoQuotaError, VideoTooLongError } from './originals';
+import { issueResult, originalVerdict, PackageFullError, uploadOriginal, uploadVideo, VideoQuotaError, VideoTooLongError, watchGallery, type GalleryResult } from './originals';
 import { ORIGINAL_TYPES, videoMaxSeconds } from '../mediaRules';
 import { IconPlus } from '../components/Brand';
 import { Header } from '../components/Header';
@@ -47,6 +52,14 @@ const QR_PAIRING = QR_PAIRING_LIVE || new URLSearchParams(location.search).has('
 const OPENED_FROM_PHONE_QR = new URLSearchParams(location.search).has('pair');
 const PARALLEL = 4; // masaüstü + fiber: 4 kanal iyi; daha fazlası tek bağlantıyı boğuyor
 const VISIBLE_ROWS = 6;
+// Sunucu geride kalırsa yeni yükleme başlatma: "hazırlanıyor" satırları birikmesin.
+const MAX_PREPARING = 300;
+// İlerleme çubuğu satır başına en fazla bu sıklıkta çizilir (on binlerce satırlı kuyruk).
+const PROGRESS_MS = 300;
+// Ağ hatası: internet gelene kadar denenir. Başka geçici hata: birkaç kez.
+const isOffline = (e: unknown) => /retry-limit-exceeded|unavailable|deadline-exceeded|network|Failed to fetch|Load failed/i.test(`${(e as { code?: string })?.code ?? ''} ${(e as Error)?.message ?? ''}`);
+const isPassing = (e: unknown) => /storage\/(unknown|canceled|server-file-wrong-size)|internal|aborted/i.test(`${(e as { code?: string })?.code ?? ''}`);
+const MAX_TRIES = 6;
 
 interface HostEvent {
   id: string;
@@ -55,6 +68,8 @@ interface HostEvent {
   planId: string;
   photoCount: number;
   videoCount: number;
+  /** Paketin fotoğraf limiti (donmuş `limits.photos`): -1 sınırsız ya da bilinmiyor. */
+  photoLimit: number;
   /** Paketin video limiti (donmuş `limits.videos`): -1 sınırsız, 0 = pakette video yok. */
   videoLimit: number;
   uploadPolicy: string;
@@ -63,16 +78,41 @@ interface HostEvent {
 interface Row {
   id: string;
   file: File;
-  status: 'queued' | 'uploading' | 'done' | 'exists' | 'failed' | 'skipped';
+  /** Dosyanın GİDECEĞİ etkinlik: kuyruk sürerken başka etkinliğe geçilse de değişmez. */
+  event: HostEvent;
+  /** Etkinlik + dosya (ad, boyut, tarih): aynı klasör yeniden bırakılınca eşleşir. */
+  seed: string;
+  /** 'processing': baytlar sunucuda, kare henüz galeride değil. */
+  status: 'queued' | 'uploading' | 'processing' | 'done' | 'exists' | 'failed' | 'skipped';
   progress: number;
   note?: string;
+  /** Medya dokümanının kimliği (yükleme bitince belli olur). */
+  stem?: string;
+  /** Kendiliğinden kaçıncı deneme; bu saatten önce yeniden başlamaz. */
+  tries?: number;
+  holdUntil?: number;
 }
+
+/** Sayfa kapalıyken galeriye eklenemeyen dosya (events/{id}/uploadIssues). */
+interface Issue {
+  id: string;
+  name: string;
+  result: GalleryResult;
+}
+const NOTE: Record<Exclude<GalleryResult, 'in'>, string> = {
+  quota: 'upNoteFull',
+  unreadable: 'upNoteUnreadable',
+  failed: 'upNoteFailed',
+  timeout: 'upNoteNotYet',
+};
 
 // Paket adları marka adıdır, çevrilmez (uygulamadaki paywall ile aynı).
 const PLAN_LABEL: Record<string, string> = {
   spark: 'Spark', mini: 'Mini', party: 'Party', wedding: 'Wedding', unlimited: 'Unlimited',
   pro500: 'Pro 500', pro1000: 'Pro 1000', pro2000: 'Pro 2000', pro5000: 'Pro 5000', proUnlimited: 'Pro Unlimited',
 };
+
+const photoLimitOf = (limits: unknown) => Number((limits as { photos?: unknown } | undefined)?.photos ?? -1);
 
 function toHostEvents(docs: { id: string; data: () => Record<string, unknown> }[]): HostEvent[] {
   return docs
@@ -85,6 +125,7 @@ function toHostEvents(docs: { id: string; data: () => Record<string, unknown> }[
         planId: String(x.planId ?? 'spark'),
         photoCount: Number(x.photoCount ?? 0),
         videoCount: Number(x.videoCount ?? 0),
+        photoLimit: photoLimitOf(x.limits),
         videoLimit: Number((x.limits as { videos?: unknown } | undefined)?.videos ?? -1),
         uploadPolicy: String(x.uploadPolicy ?? 'all'),
         createdAt: Number(x.createdAt ?? 0),
@@ -118,6 +159,11 @@ export function UploadApp() {
   const rowsRef = useRef<Row[]>([]);
   const seenRef = useRef<Set<string>>(new Set());
   const activeRef = useRef(0);
+  const watchesRef = useRef<(() => void)[]>([]);
+  // Etkinlik başına galerideki kare sayısı ve paket limiti (seçili etkinlikte CANLI:
+  // paket sayfa açıkken yükseltilebilir).
+  const roomRef = useRef(new Map<string, { count: number; limit: number }>());
+  const [issues, setIssues] = useState<Issue[]>([]);
   const [dragging, setDragging] = useState(false);
   const [liveCount, setLiveCount] = useState<number | null>(null);
   const [liveVideos, setLiveVideos] = useState<number | null>(null);
@@ -127,6 +173,15 @@ export function UploadApp() {
   const changeLang = (next: Lang) => {
     setLang(next);
     saveLang(next);
+  };
+
+  // Çıkışta kuyruk da gider: satırlar o hesabın etkinliklerine aitti.
+  const dropQueue = () => {
+    watchesRef.current.forEach((stop) => stop());
+    watchesRef.current = [];
+    rowsRef.current = [];
+    seenRef.current = new Set();
+    setRows([]);
   };
 
   const signedIn = (hostUid: string, mail: string | null) => {
@@ -190,6 +245,7 @@ export function UploadApp() {
       onAuthStateChanged(hostAuth, (user) => {
         if (user || !uidRef.current) return;
         uidRef.current = '';
+        dropQueue();
         setUid('');
         setEmail(null);
         setEvent(null);
@@ -245,6 +301,7 @@ export function UploadApp() {
   // Yalnız host uygulamasından çıkar (panel de çıkar: aynı oturum); misafir oturumu kalır.
   const forget = async () => {
     uidRef.current = '';
+    dropQueue();
     await signOut(hostAuth).catch(() => undefined);
     setUid('');
     setEmail(null);
@@ -263,10 +320,24 @@ export function UploadApp() {
   // ---- Seçili etkinliğin canlı sayacı: "galeride kaç kare var" (tek doküman)
   useEffect(() => {
     if (!event) return;
+    roomRef.current.set(event.id, { count: event.photoCount, limit: event.photoLimit });
     return onSnapshot(doc(hostDb, 'events', event.id), (snap) => {
-      setLiveCount(Number(snap.get('photoCount') ?? 0));
+      const count = Number(snap.get('photoCount') ?? 0);
+      roomRef.current.set(event.id, { count, limit: photoLimitOf(snap.get('limits')) });
+      setLiveCount(count);
       setLiveVideos(Number(snap.get('videoCount') ?? 0));
     });
+  }, [event?.id]);
+
+  // ---- Galeriye eklenemeyenler (önceki ziyaretten kalanlar dahil)
+  useEffect(() => {
+    setIssues([]);
+    if (!event) return;
+    return onSnapshot(
+      query(collection(hostDb, 'events', event.id, 'uploadIssues'), where('status', '==', 'failed')),
+      (snap) => setIssues(snap.docs.map((d) => ({ id: d.id, name: String(d.get('name') ?? d.id), result: issueResult(d.get('reason')) }))),
+      () => undefined,
+    );
   }, [event?.id]);
 
   // ---- Kuyruk
@@ -276,67 +347,170 @@ export function UploadApp() {
   };
   const patch = (id: string, next: Partial<Row>) => commit(rowsRef.current.map((r) => (r.id === id ? { ...r, ...next } : r)));
 
+  // Paketin sert tavanı (limit + %20, sunucuyla aynı) doldu mu? Yoldaki kareler de sayılır.
+  const hasRoom = (ev: HostEvent) => {
+    const { count, limit } = roomRef.current.get(ev.id) ?? { count: ev.photoCount, limit: ev.photoLimit };
+    if (limit < 0) return true;
+    const onTheWay = rowsRef.current.filter((r) => r.event.id === ev.id && r.status === 'processing').length;
+    return count + onTheWay < Math.floor(limit + limit / 5);
+  };
+
   const pump = useCallback(() => {
-    if (!event) return;
+    if (!uid) return;
+    const now = Date.now();
     while (activeRef.current < PARALLEL) {
-      const next = rowsRef.current.find((r) => r.status === 'queued');
+      if (rowsRef.current.filter((r) => r.status === 'processing').length >= MAX_PREPARING) break;
+      const next = rowsRef.current.find((r) => r.status === 'queued' && (r.holdUntil ?? 0) <= now);
       if (!next) break;
       activeRef.current += 1;
-      patch(next.id, { status: 'uploading', progress: 0 });
-      const maxSec = videoMaxSeconds(event.planId);
+      patch(next.id, { status: 'uploading', progress: 0, note: undefined });
+      const ev = next.event;
+      const maxSec = videoMaxSeconds(ev.planId);
+      let drawn = 0;
+      const onProgress = (p: number) => {
+        if (Date.now() - drawn < PROGRESS_MS) return;
+        drawn = Date.now();
+        patch(next.id, { progress: p });
+      };
       const send = next.file.type.startsWith('video/')
-        ? uploadVideo(event.id, uid, t('upOwnerName'), next.file, (p) => patch(next.id, { progress: p }), maxSec)
-        : uploadOriginal(event.id, uid, t('upOwnerName'), next.file, (p) => patch(next.id, { progress: p }));
+        ? uploadVideo(ev.id, uid, t('upOwnerName'), next.file, onProgress, maxSec).then((result) => ({ result, stem: '', generation: '' }))
+        : uploadOriginal(ev.id, uid, t('upOwnerName'), next.file, onProgress, () => hasRoom(ev));
       void send
-        .then((res) => patch(next.id, { status: res === 'exists' ? 'exists' : 'done', progress: 1 }))
-        .catch((e) =>
-          e instanceof VideoQuotaError
-            ? patch(next.id, { status: 'skipped', note: t('upVideoLimit') })
-            : e instanceof VideoTooLongError
-              ? patch(next.id, { status: 'skipped', note: t('upSkipVideoLong').replace('{sec}', String(maxSec ?? 0)) })
-              : patch(next.id, { status: 'failed', note: String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'error') }),
-        )
+        .then((res) => {
+          if (res.result === 'exists') patch(next.id, { status: 'exists', progress: 1, stem: res.stem });
+          else if (!res.stem) patch(next.id, { status: 'done', progress: 1 });
+          else {
+            patch(next.id, { status: 'processing', progress: 1, stem: res.stem });
+            watchesRef.current.push(
+              watchGallery(ev.id, res.stem, res.generation, (r) => {
+                patch(next.id, r === 'in' ? { status: 'done' } : { status: 'failed', note: t(NOTE[r]) });
+                pumpRef.current();
+              }),
+            );
+          }
+        })
+        .catch((e) => {
+          if (e instanceof VideoQuotaError) return patch(next.id, { status: 'skipped', note: t('upVideoLimit') });
+          if (e instanceof VideoTooLongError) return patch(next.id, { status: 'skipped', note: t('upSkipVideoLong').replace('{sec}', String(maxSec ?? 0)) });
+          if (e instanceof PackageFullError) return patch(next.id, { status: 'failed', note: t('upNoteFull') });
+          // Ağ koptu ya da geçici hata: kendiliğinden yeniden dene (gece süren yüklemede başında kimse yok).
+          const offline = isOffline(e);
+          const tries = (next.tries ?? 0) + 1;
+          if (offline || (isPassing(e) && tries < MAX_TRIES)) {
+            const wait = Math.min(60_000, 4_000 * 2 ** Math.min(tries, 4));
+            patch(next.id, { status: 'queued', progress: 0, tries, holdUntil: Date.now() + wait, note: offline ? t('upNoteOffline') : undefined });
+            setTimeout(() => pumpRef.current(), wait + 50);
+            return;
+          }
+          // Dosyanın kendisi okunamadı (disk çıkarıldı, dosya taşındı) ya da sunucu reddetti.
+          const unreadable = /NotFoundError|NotReadableError/.test(String((e as Error)?.name ?? ''));
+          patch(next.id, { status: 'failed', note: unreadable ? t('upNoteUnreadable') : String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'error') });
+        })
         .finally(() => {
           activeRef.current -= 1;
-          pump();
+          pumpRef.current();
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event?.id, uid, lang]);
+  }, [uid, lang]);
+  // Zamanlayıcı ve izleyiciler her zaman GÜNCEL pump'ı çağırır (dil değişince yenilenir).
+  const pumpRef = useRef(pump);
+  pumpRef.current = pump;
 
   const enqueue = useCallback(
     (raw: File[]) => {
+      if (!event) return;
       const fresh: Row[] = [];
+      const again = new Map<string, File>();
       const stamp = Date.now();
       let i = 0;
       for (const f of raw) {
         const media = asMedia(f);
         if (!media) continue;
-        const seed = fileSeed(media);
-        if (seenRef.current.has(seed)) continue;
+        const seed = `${event.id}|${fileSeed(media)}`;
+        if (seenRef.current.has(seed)) {
+          again.set(seed, media);
+          continue;
+        }
         seenRef.current.add(seed);
         const verdict = originalVerdict(media);
-        const noVideos = verdict === 'video' && event?.videoLimit === 0;
+        const noVideos = verdict === 'video' && event.videoLimit === 0;
         fresh.push({
           id: `${stamp}_${i++}_${media.name}`,
           file: media,
+          event,
+          seed,
           status: verdict === 'ok' || (verdict === 'video' && !noVideos) ? 'queued' : 'skipped',
           progress: 0,
           note: verdict === 'unsupported' ? t('upSkipUnsupported') : noVideos ? t('upSkipVideoPlan') : undefined,
         });
       }
-      if (fresh.length === 0) return;
+      // Aynı klasör yeniden bırakıldı: başarısız olanlar (yeni okunan dosyayla) yeniden denenir.
+      const kept = rowsRef.current.map((r): Row =>
+        r.status === 'failed' && again.has(r.seed)
+          ? { ...r, file: again.get(r.seed) ?? r.file, status: 'queued', progress: 0, note: undefined, tries: 0, holdUntil: 0 }
+          : r,
+      );
       fresh.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }));
-      commit([...rowsRef.current, ...fresh]);
+      commit([...kept, ...fresh]);
       pump();
     },
-    [pump, t, event?.videoLimit],
+    [pump, t, event],
   );
 
   const retryFailed = () => {
-    commit(rowsRef.current.map((r) => (r.status === 'failed' ? { ...r, status: 'queued', progress: 0, note: undefined } : r)));
+    commit(rowsRef.current.map((r) => (r.status === 'failed' && r.event.id === event?.id ? { ...r, status: 'queued', progress: 0, note: undefined, tries: 0, holdUntil: 0 } : r)));
     pump();
   };
+
+  // Listedeki sorun kayıtlarını sil (yalnız kayıt; dosya zaten galeride değil).
+  const clearIssues = async (ids: string[]) => {
+    if (!event) return;
+    for (let i = 0; i < ids.length; i += 400) {
+      const batch = writeBatch(hostDb);
+      for (const id of ids.slice(i, i + 400)) batch.delete(doc(hostDb, 'events', event.id, 'uploadIssues', id));
+      await batch.commit().catch(() => undefined);
+    }
+  };
+
+  useEffect(
+    () => () => {
+      watchesRef.current.forEach((stop) => stop());
+      watchesRef.current = [];
+    },
+    [],
+  );
+
+  // İnternet geri gelince bekleyenler hemen yeniden denenir.
+  useEffect(() => {
+    const onOnline = () => {
+      commit(rowsRef.current.map((r) => (r.status === 'queued' && r.holdUntil ? { ...r, holdUntil: 0 } : r)));
+      pumpRef.current();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
+  // Yükleme sürerken bilgisayar uykuya geçmesin (sekme öndeyken; tarayıcı izin verirse).
+  const busy = rows.some((r) => r.status === 'queued' || r.status === 'uploading');
+  useEffect(() => {
+    if (!busy || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let over = false;
+    const take = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const next = await navigator.wakeLock.request('screen').catch(() => null);
+      if (over) void next?.release().catch(() => undefined);
+      else lock = next;
+    };
+    void take();
+    document.addEventListener('visibilitychange', take);
+    return () => {
+      over = true;
+      document.removeEventListener('visibilitychange', take);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [busy]);
 
   // ---- Sürükle-bırak (sayfanın tamamı), yalnız yükleme fazında
   useEffect(() => {
@@ -403,15 +577,21 @@ export function UploadApp() {
     </div>
   );
 
-  const counts = rows.reduce(
+  // Yalnız seçili etkinliğin satırları görünür; başka etkinliğinkiler arkada yüklenmeyi sürdürür.
+  const shown = rows.filter((r) => r.event.id === event?.id);
+  const counts = shown.reduce(
     (acc, r) => {
       acc[r.status] += 1;
       return acc;
     },
-    { queued: 0, uploading: 0, done: 0, exists: 0, failed: 0, skipped: 0 },
+    { queued: 0, uploading: 0, processing: 0, done: 0, exists: 0, failed: 0, skipped: 0 },
   );
-  const total = rows.length - counts.skipped;
+  const total = shown.length - counts.skipped;
   const finished = counts.done + counts.exists;
+  const allIn = total > 0 && finished === total;
+  // Bu oturumun satırları sebebini kendisi yazıyor; kart yalnız öncekileri gösterir.
+  const rowStems = new Set(shown.map((r) => r.stem));
+  const oldIssues = issues.filter((x) => !rowStems.has(x.id));
 
   if (phase === 'checking') return centered(<p className="muted">{t('upChecking')}</p>);
 
@@ -550,21 +730,22 @@ export function UploadApp() {
           </p>
         </div>
 
-        {rows.length > 0 && (
+        {shown.length > 0 && (
           <div className="card" style={{ maxWidth: 720, margin: '14px auto 0' }}>
             <div className="queue-summary">
-              {t('uploadedCount').replace('{done}', String(finished)).replace('{total}', String(total))}
+              {t('upInGallery').replace('{done}', String(finished)).replace('{total}', String(total))}
+              {counts.processing > 0 && ` · ${t('upPreparing').replace('{n}', String(counts.processing))}`}
               {counts.exists > 0 && ` · ${t('upAlreadyThere').replace('{n}', String(counts.exists))}`}
               {counts.failed > 0 && ` · ${t('upFailed').replace('{n}', String(counts.failed))}`}
               {counts.skipped > 0 && ` · ${t('upSkipped').replace('{n}', String(counts.skipped))}`}
             </div>
             <div className="queue" style={{ marginTop: 10 }}>
-              {[...rows.filter((r) => r.status === 'failed' || r.status === 'skipped'), ...rows.filter((r) => r.status === 'uploading'), ...rows.filter((r) => r.status === 'queued')]
+              {[...shown.filter((r) => r.status === 'failed' || r.status === 'skipped'), ...shown.filter((r) => r.status === 'uploading'), ...shown.filter((r) => r.status === 'queued')]
                 .slice(0, VISIBLE_ROWS)
                 .map((r) => (
                   <div key={r.id} className={`queue-row${r.status === 'failed' ? ' failed' : ''}`}>
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.file.name}</span>
-                    {r.status === 'failed' || r.status === 'skipped' ? (
+                    {r.status === 'failed' || r.status === 'skipped' || r.note ? (
                       <span style={{ color: r.status === 'failed' ? 'var(--danger)' : 'var(--ink-soft)' }}>{r.note}</span>
                     ) : (
                       <>
@@ -590,6 +771,30 @@ export function UploadApp() {
                 {t('upKeepOpen')}
               </p>
             )}
+            {allIn && (
+              <p style={{ marginTop: 10 }} role="status" data-all-in>
+                {t('upAllDone').replace('{n}', String(total))}
+              </p>
+            )}
+          </div>
+        )}
+
+        {oldIssues.length > 0 && (
+          <div className="card" style={{ maxWidth: 720, margin: '14px auto 0' }} data-issues>
+            <div className="queue-summary">{t('upIssuesTitle').replace('{n}', String(oldIssues.length))}</div>
+            <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('upIssuesBody')}</p>
+            <div className="queue" style={{ marginTop: 10 }}>
+              {oldIssues.slice(0, VISIBLE_ROWS).map((x) => (
+                <div key={x.id} className="queue-row failed">
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
+                  <span style={{ color: 'var(--danger)' }}>{x.result === 'in' ? '' : t(NOTE[x.result])}</span>
+                </div>
+              ))}
+              {oldIssues.length > VISIBLE_ROWS && <div className="queue-more">{t('upIssuesMore').replace('{n}', String(oldIssues.length - VISIBLE_ROWS))}</div>}
+            </div>
+            <button className="chip" style={{ marginTop: 10 }} onClick={() => void clearIssues(oldIssues.map((x) => x.id))}>
+              {t('upIssuesClear')}
+            </button>
           </div>
         )}
 

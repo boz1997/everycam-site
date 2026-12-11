@@ -90,7 +90,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-auth.js';
-import { getFirestore, collection, query, where, limit, getDocs, doc, onSnapshot }
+import { initializeFirestore, collection, query, where, limit, getDocs, doc, onSnapshot }
   from 'https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js';
 import { toQR } from './toqr.mjs';
 
@@ -117,13 +117,34 @@ const app = initializeApp({
   appId: '1:299822660999:ios:7bedf621b740f80d846722',
 });
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Safari küçük cevabı 30 sn tamponda tutuyor; uzun yoklamada takılmıyor (bkz. web/src/firebase.ts).
+const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
+const db = initializeFirestore(app, isSafari ? { experimentalForceLongPolling: true } : {});
 
 const SLIDE_MS = 6000;
 const ui = document.getElementById('ui');
 const stage = document.getElementById('stage');
 const bg = document.getElementById('bg');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+// MİSAFİRE ÇAĞRI, ekranın dilinde (metinler uygulamadaki davet kartıyla aynı:
+// invite.scanHint / invite.scanHintPro). Fotoğrafçı etkinliğinde misafir yükleyemez,
+// okutan kendi karelerini bulur — oraya "paylaş" yazmak misafiri boşa okutuyordu.
+const HINTS = {
+  en: ['Scan to share your photos', 'Scan to find your photos'],
+  tr: ['Fotoğraflarını paylaşmak için okut', 'Fotoğraflarını bulmak için okut'],
+  de: ['Scannen und deine Fotos teilen', 'Scannen und deine Fotos finden'],
+  es: ['Escanea para compartir tus fotos', 'Escanea para encontrar tus fotos'],
+  fr: ['Scannez pour partager vos photos', 'Scannez pour retrouver vos photos'],
+  it: ['Scansiona per condividere le tue foto', 'Scansiona per trovare le tue foto'],
+  pt: ['Leia o QR para partilhar as suas fotos', 'Leia o QR para encontrar as suas fotos'],
+  nl: ['Scan om je foto’s te delen', 'Scan om je foto’s te vinden'],
+  pl: ['Zeskanuj, aby dodać swoje zdjęcia', 'Zeskanuj, aby znaleźć swoje zdjęcia'],
+};
+const lang = (navigator.languages ?? [navigator.language ?? 'en'])
+  .map((l) => l.slice(0, 2).toLowerCase())
+  .find((l) => HINTS[l]) ?? 'en';
+/** Yalnız fotoğrafçı yükler (web/src/events.ts > toEvent ile aynı ölçüt). */
+const hostOnly = (d) => d.uploadPolicy === 'host' || (d.uploadPolicy === undefined && String(d.planId ?? '').startsWith('pro'));
 const codeFromUrl = () =>
   (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -209,11 +230,11 @@ function askCode() {
 }
 
 /** Boş albüm: ekran QR'la beklemede kalır — ilk kareyi çekmeye davet. */
-function emptyState(name, code, joinUrl) {
+function emptyState(name, code, joinUrl, hint) {
   ui.style.display = 'flex';
   ui.innerHTML = `
     <h1>${esc(name)}</h1>
-    <p>Scan to add the first photo.</p>
+    <p>${esc(hint)}</p>
     <div id="qrbig"></div>
     <p class="bigcode">${esc(code)}</p>`;
   drawQr(document.getElementById('qrbig'), joinUrl);
@@ -338,6 +359,7 @@ async function start(code) {
     // ikisi de gerekli.
     let enabled = false;
     let rows = [];
+    let hint = HINTS[lang][0];
 
     function apply() {
       if (!enabled) {
@@ -356,7 +378,7 @@ async function start(code) {
         stage.innerHTML = '';
         showing = null;
         document.getElementById('corner')?.remove();
-        return emptyState(name, code, joinUrl);
+        return emptyState(name, code, joinUrl, hint);
       }
       if (wasEmpty) {
         ui.style.display = 'none';
@@ -365,7 +387,7 @@ async function start(code) {
           corner.id = 'corner';
           corner.innerHTML =
             `<div class="txt"><p class="ev">${esc(name)}</p>
-               <p class="hint">Scan to add your photos</p>
+               <p class="hint">${esc(hint)}</p>
                <p class="code">${esc(code)}</p></div>
              <div id="qr"></div>`;
           document.body.appendChild(corner);
@@ -381,6 +403,7 @@ async function start(code) {
     // değiştirirse ekran kendiliğinden doğru hâle gelir, kimse TV'ye koşmaz.
     onSnapshot(doc(db, 'events', eventId), (d) => {
       const data = d.data() || {};
+      hint = HINTS[lang][hostOnly(data) ? 1 : 0];
       // Unlimited + fotoğrafçı paketleri Pro 1000 ve üstü (firestore.rules > planTable 'wall').
       // Bu liste kuralla AYNI olmak zorunda; sayfa kapıyı yalnız EKRAN için yineler.
       const WALL_PLANS = ['unlimited', 'pro1000', 'pro2000', 'pro5000', 'proUnlimited'];
